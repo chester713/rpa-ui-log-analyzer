@@ -30,7 +30,8 @@
         /* Pipeline steps */
         .steps { display: flex; flex-direction: column; gap: 0; }
         .step { display: grid; grid-template-columns: 44px 1fr; gap: 0 16px; position: relative; }
-        .step:not(:last-child) .step-connector { position: absolute; left: 21px; top: 44px; bottom: 0; width: 2px; background: #e5e7eb; }
+        .step-connector { position: absolute; left: 21px; top: 44px; bottom: 0; width: 2px; background: #e5e7eb; }
+        .step:last-child .step-connector { display: none; }
         .step-num { width: 44px; height: 44px; border-radius: 50%; background: #2563eb; color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.95rem; flex-shrink: 0; position: relative; z-index: 1; }
         .step-body { padding-bottom: 22px; }
         .step-header { display: flex; align-items: center; gap: 8px; height: 44px; }
