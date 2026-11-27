@@ -3,33 +3,28 @@
 ## Action
 Observe
 
-## Object
-Element
-
-## Method
-HTML DOM parsing (Web) / UI Automation tree parsing (Desktop) / Visual recognition (Visual)
-
 ## Category
 Extraction
 
-## Contexts
-- web
-- desktop
-- screen
+## Objects
+UI element
+
+## Variants
+- web: Object model parsing; Accessibility tree parsing; Visual recognition
+- desktop: Object model parsing; Accessibility tree parsing; Visual recognition
+- screen: Visual recognition
 
 ## Description
-The Observe pattern enables a bot to monitor a target object for state changes over time. Unlike the Read Element pattern, which performs a one-time extraction of a value, the Observe pattern continuously monitors the target over time, capturing dynamic UI changes as they occur.
-
-This pattern has three variants:
-1. HTML element → HTML DOM parsing → Web environment
-2. UI element → UI Automation tree parsing → Web/Desktop environment
-3. Visual element → Visual recognition → Web/Desktop/Screen environment
+The Observe pattern enables a bot to continuously monitor a target object for specific events or changes of state over time. Unlike the Read pattern, which extracts a value once, Observe monitors the target through repeated checks or event-driven mechanisms, so that subsequent actions proceed only after the required state transition occurs.
 
 ## Applicability
-- The target element must be successfully identified
-- The automation environment allows reading data through DOM interfaces, accessibility frameworks, or screen-scraping services
-- If using visual recognition methods, the target element must be unobstructed
-- Continuous monitoring or event-driven observation is feasible
+- The target object is successfully identified
+- The automation environment allows reading data through the object model, the accessibility framework or screen-scraping services
+- For visual recognition, the target is unobstructed and rendered visibly on the screen
+- Continuous monitoring or event-driven observation is feasible without interfering with other UI interactions
 
 ## Operation
-The bot continuously monitors the object to detect state or property changes through polling or event-driven mechanisms, ensuring subsequent actions are triggered only when the required transition occurs.
+Once the target is identified, typically through the Find or Read patterns, the bot monitors it for changes: proactively, by querying its attribute, property or state at a defined interval (polling), or passively, through an event listener responding to a specific UI change.
+
+## Example
+A bot monitors the status of orders in an online ordering system and sends an email notification when the status becomes "Shipped". It uses object model parsing of the page's DOM to poll the "Order status" element every 24 hours.

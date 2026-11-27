@@ -56,7 +56,8 @@ Examples:
             roles = result.statistics.get("attribute_roles") or {}
             print("\n=== Attribute Roles (identified by the LLM) ===")
             for label, key in (("Activity name", "activity_name"), ("Application", "application"),
-                               ("Data context", "data_context"), ("Target element", "element")):
+                               ("Data context", "data_context"), ("Target element", "element"),
+                               ("Object model", "object_model")):
                 print(f"  {label}: {listed(roles.get(key))}")
             for environment, columns in (roles.get("environment") or {}).items():
                 print(f"  {environment.capitalize()} indicators: {listed(columns)}")
@@ -80,7 +81,8 @@ Examples:
                 print(f"  Events: {rec.events}")
                 print(f"  Environment: {rec.execution_environment}")
                 print(f"  Pattern: {rec.pattern.name if rec.pattern else 'None'}")
-                print(f"  Method: {rec.method or 'None'}")
+                print(f"  Object level: {rec.activity_object or 'None'}")
+                print(f"  Methods: {' > '.join(rec.methods) or 'None'}")
                 if rec.method_note:
                     print(f"  Method note: {rec.method_note}")
                 print(f"  Category: {rec.method_category or 'None'}")

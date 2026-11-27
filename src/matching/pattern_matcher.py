@@ -91,6 +91,23 @@ def environment_evidence(
     return evidence
 
 
+def object_model_evidence(events: List[Event], object_model_columns: Optional[List[str]]) -> Dict[str, str]:
+    """The object model attributes the events of a UI activity record, each with its first value.
+
+    ``object_model_columns`` are the attributes the LLM identified, when the log was loaded, as
+    properties of an application's object model (workbook, worksheet, cell range, ...). A recorded
+    value shows that the application exposes an object model, so desktop object model methods apply.
+    """
+    recorded: Dict[str, str] = {}
+    for column in object_model_columns or []:
+        for event in events:
+            value = event.recorded(column)
+            if value is not None:
+                recorded[column] = value
+                break
+    return recorded
+
+
 def richest_environment(evidence: Dict[str, Dict[str, object]]) -> Tuple[str, Dict[str, str]]:
     """The highest-priority environment with a recorded indicator, and those indicators."""
     for environment in ENVIRONMENT_PRIORITY:

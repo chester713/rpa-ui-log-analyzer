@@ -1,289 +1,206 @@
-"""Pattern data model for RPA UI interaction patterns."""
+"""Pattern data model for RPA UI interaction patterns (AOMC: Action, Object, Method, Context)."""
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
-import re
 
-# The pattern files label the screen environment "Visual".
-_LABEL_ALIASES = {"visual": "screen"}
-_KNOWN_ENVIRONMENTS = ("web", "desktop", "screen")
+# Contexts (execution environments), richest interface information first.
+ENVIRONMENTS = ("web", "desktop", "screen")
+_KNOWN_ENVIRONMENTS = ENVIRONMENTS
 
-# Environments ordered from richest to poorest interface information. Applicability is
-# cumulative: an environment can use the methods of its own level and of every poorer
-# level (web → content, accessibility and visual/input-level methods; desktop →
-# accessibility and visual/input-level; screen → visual/input-level only).
-_ENVIRONMENT_RANK = {"web": 0, "desktop": 1, "screen": 2}
+# The four object types of AOMC: levels of the UI hierarchy, independent of the context in which
+# an object resides (a dialog is a UI group in a web page, a desktop application or a virtual desktop).
+OBJECT_LEVELS = ("UI element", "UI group", "Application", "System")
 
-# At most one method per level, so a prioritised list never holds more than three.
+# At most one method per interaction type, so a prioritised list never holds more than three.
 MAX_RECOMMENDED_METHODS = 3
 
-# Object type of an element in each execution environment. The type is a property of
-# the object: choosing a poorer method (e.g. hardware simulation on an HTML element)
-# does not change it.
-OBJECT_TYPE_BY_ENVIRONMENT = {"web": "HTML element", "desktop": "UI element", "screen": "visual element"}
+# The interaction types of the methods (see ``method_level``), in order of priority.
+_LEVEL_NAMES = {0: "object model-based", 1: "accessibility-based", 2: "surface"}
 
-# The names of the method levels (see ``method_level``), richest first.
-_LEVEL_NAMES = {0: "content-level", 1: "accessibility-level", 2: "visual and input level"}
+
+def canonical_object_level(value) -> Optional[str]:
+    """The AOMC object level named by ``value`` (any case), or None when it names none."""
+    if not isinstance(value, str):
+        return None
+    wanted = " ".join(value.strip().lower().split())
+    return next((level for level in OBJECT_LEVELS if level.lower() == wanted), None)
 
 
 def method_level(method_name: str) -> Optional[int]:
-    """The level of a method by its family, or None when the family is not recognised.
+    """The interaction type of a method, or None when it is not recognised.
 
-    0 — content-level (DOM parsing/manipulation): acts only on HTML elements;
-    1 — accessibility-level (UI Automation): acts on UI elements and HTML elements;
-    2 — visual recognition and hardware simulation: act on any object.
+    0 — object model-based (object model parsing / manipulation; the DOM of a web page or the object
+        model an application exposes);
+    1 — accessibility-based (accessibility tree parsing / manipulation, e.g. UI Automation);
+    2 — surface (visual recognition, input event simulation).
+
+    The wording used before AOMC is recognised as well (DOM, UI Automation, hardware simulation), so
+    analyses stored and exported earlier keep their levels.
     """
     name = method_name.lower()
-    if "dom" in name or "html" in name:
+    if "object model" in name or "dom" in name or "html" in name:
         return 0
-    if "ui automation" in name or "uia" in name:
+    if "accessibility" in name or "ui automation" in name or "uia" in name:
         return 1
-    if "visual" in name or "hardware" in name:
+    if "visual" in name or "input event" in name or "hardware" in name:
         return 2
     return None
 
 
 def level_name(level: int) -> str:
-    """The name of a method level: content-level, accessibility-level or visual and input level."""
+    """The name of an interaction type: object model-based, accessibility-based or surface."""
     return _LEVEL_NAMES[level]
 
 
 def method_family(method_name: str) -> str:
-    """The family of a method, which merges the wording variants of the pattern files.
+    """The AOMC name of a method, which also merges the wording used before AOMC.
 
-    "HTML DOM manipulation" and "DOM manipulation" are one family, as are "UIA Tree Parsing" and
-    "UI Automation tree parsing": DOM parsing, DOM manipulation, UIA parsing, UIA manipulation,
-    Visual recognition and Hardware simulation. A method of no known family keeps its name.
+    Object model parsing / manipulation, Accessibility tree parsing / manipulation, Visual
+    recognition and Input event simulation ("DOM manipulation" is Object model manipulation,
+    "Hardware simulation" Input event simulation). A method of no known type keeps its name.
     """
     level = method_level(method_name)
     parsing = "pars" in method_name.lower()
     if level == 0:
-        return "DOM parsing" if parsing else "DOM manipulation"
+        return "Object model parsing" if parsing else "Object model manipulation"
     if level == 1:
-        return "UIA parsing" if parsing else "UIA manipulation"
-    if "hardware" in method_name.lower():
-        return "Hardware simulation"
-    if "visual" in method_name.lower():
-        return "Visual recognition"
+        return "Accessibility tree parsing" if parsing else "Accessibility tree manipulation"
+    if level == 2:
+        return "Visual recognition" if "visual" in method_name.lower() else "Input event simulation"
     return method_name
 
 
 def why_method_applies(level: int, environment: str) -> Optional[str]:
-    """Why a method of the given level is among the methods of ``environment``, or None when the
+    """Why a method of the given interaction type applies in ``environment``, or None when the
     environment is not web, desktop or screen."""
-    if environment not in _ENVIRONMENT_RANK:
+    if environment not in ENVIRONMENTS:
         return None
-    if level == _ENVIRONMENT_RANK[environment]:
-        return f"A {environment} environment has {_LEVEL_NAMES[level]} methods of its own."
-    return f"Applicable by cumulation: a {environment} object can also be acted on by {_LEVEL_NAMES[level]} methods."
+    if level == 0:
+        if environment == "web":
+            return "A web page exposes its DOM, the object model of the page."
+        return ("The events record attributes of the application's object model, so the application "
+                "exposes one.")
+    if level == 1:
+        if environment == "web":
+            return "Browsers map the elements of a web page to the operating system's accessibility API."
+        return "A desktop application's UI components are exposed through accessibility APIs such as UI Automation."
+    return "All interfaces ultimately consist of pixels, so surface methods apply in every context."
 
 
-def object_type_for(pattern: Optional["Pattern"], environment: str) -> Optional[str]:
-    """The object type of an activity: HTML, UI or visual element by environment.
-
-    Patterns whose object class is not an element (Switch Context acts on a context)
-    keep their own object class.
-    """
-    if pattern is None:
-        return None
-    if (pattern.object or "").strip().lower() != "element":
-        return pattern.object or None
-    return OBJECT_TYPE_BY_ENVIRONMENT.get(environment)
-
-
-def explain_object_type(pattern: Optional["Pattern"], environment: str) -> Optional[str]:
-    """Why an activity has the object type ``object_type_for`` returns, or None without a pattern."""
-    if pattern is None:
-        return None
-    if (pattern.object or "").strip().lower() != "element":
-        return f"{pattern.name} acts on a {pattern.object.lower()}, whatever the environment."
-    object_type = OBJECT_TYPE_BY_ENVIRONMENT.get(environment)
-    if object_type is None:
-        return "The environment is unknown, so the object type is unknown too."
-    return f"{pattern.name} acts on an element, which in the {environment} environment has the object type {object_type}."
-
-
-def _split_top_level(text: str, separator: str) -> List[str]:
-    """Split on ``separator`` only where it is outside parentheses.
-
-    Method labels such as "(Web/Desktop/Screen)" contain the separator
-    themselves, so a plain ``str.split`` would cut them apart.
-    """
-    parts, depth, start = [], 0, 0
-    for index, char in enumerate(text):
-        if char == "(":
-            depth += 1
-        elif char == ")":
-            depth = max(0, depth - 1)
-        elif char == separator and depth == 0:
-            parts.append(text[start:index])
-            start = index + 1
-    parts.append(text[start:])
-    return parts
+def _why_not(level: int, environment: str, object_model: bool) -> Optional[str]:
+    """Why a method of the given type cannot apply in ``environment``, or None when nothing prevents it."""
+    if environment == "screen" and level < 2:
+        return "In the screen environment only the rendered pixels reach the bot, so only surface methods apply."
+    if environment == "desktop" and level == 0 and not object_model:
+        return ("No attribute of an application object model is recorded for this activity, so the "
+                "application is not known to expose one.")
+    return None
 
 
 @dataclass
 class Pattern:
-    """RPA UI Interaction Pattern."""
+    """RPA UI interaction pattern: one Action, with a variant per context."""
 
     name: str
     action: str
-    object: str
-    method: str
     category: str  # "Extraction", "Modification", or "Control"
-    contexts: List[str] = field(default_factory=list)
+    # The AOMC object levels the pattern's action targets (see OBJECT_LEVELS).
+    objects: List[str] = field(default_factory=list)
+    # context (web, desktop, screen) -> the methods of that variant, in order of priority.
+    variants: Dict[str, List[str]] = field(default_factory=dict)
     description: str = ""
     # environment -> why the pattern has no variant there (optional, from the pattern file)
     unsupported_reasons: Dict[str, str] = field(default_factory=dict)
 
-    def matches_activity(
-        self, activity_action: str, activity_object: str, context: str
-    ) -> bool:
+    @property
+    def contexts(self) -> List[str]:
+        """The contexts the pattern has a variant for, richest first."""
+        return [env for env in ENVIRONMENTS if self.variants.get(env)]
+
+    def get_methods_for_context(self, context: str, object_model: bool = True) -> List[str]:
+        """The prioritised methods of the pattern's variant for an execution environment.
+
+        The variant lists its methods in order of priority: object model-based, then
+        accessibility-based, then surface. In the desktop environment, object model methods apply
+        only where the application exposes an object model, which ``object_model`` says (the events
+        record attributes of one); the DOM of a web page always does. At most
+        ``MAX_RECOMMENDED_METHODS`` methods.
+
+        Returns an empty list when the pattern has no variant for the environment, or the
+        environment is unknown.
         """
-        Check if activity matches this pattern.
-
-        Args:
-            activity_action: Action from inferred activity
-            activity_object: Object from inferred activity
-            context: Execution context (web, desktop, screen, unknown)
-
-        Returns:
-            True if activity matches pattern in given context
-        """
-        action_match = activity_action.lower() == self.action.lower()
-        object_match = activity_object.lower() == self.object.lower()
-        context_valid = context in self.contexts if self.contexts else True
-        return action_match and object_match and context_valid
-
-    def _variants(self) -> List[tuple]:
-        """The Method field as (method name, level) pairs, in the order written.
-
-        The Method field lists one variant per environment, each followed by the
-        environments it is written for, e.g. "HTML DOM manipulation (Web) / UI
-        Automation manipulation (Desktop) / Hardware simulation (Visual)". A label
-        may cover several environments ("Hardware simulation (Web/Desktop/Screen)"),
-        and "Visual" is the pattern files' name for the screen environment.
-
-        A variant's level is determined by its method family (see ``method_level``):
-        DOM methods are content-level, UI Automation methods accessibility-level, and
-        visual recognition and hardware simulation act on any object. Only when the
-        family is not recognised does the label decide (the poorest environment it
-        names); an unlabelled, unrecognised variant ranks as screen level.
-        """
-        variants = []
-        for variant in _split_top_level(self.method, "/"):
-            text = variant.strip()
-            if not text:
-                continue
-            match = re.fullmatch(r"(?P<name>[^()]*?)\s*\((?P<label>[^()]*)\)", text)
-            name = match.group("name").strip() if match else text
-            family_level = method_level(name)
-            if family_level is not None:
-                variants.append((name, family_level))
-                continue
-            if match is None:
-                variants.append((text, _ENVIRONMENT_RANK["screen"]))
-                continue
-            ranks = [
-                _ENVIRONMENT_RANK[env]
-                for env in (
-                    _LABEL_ALIASES.get(token.strip().lower(), token.strip().lower())
-                    for token in re.split(r"[/,]", match.group("label"))
-                )
-                if env in _ENVIRONMENT_RANK
-            ]
-            if ranks:
-                variants.append((match.group("name").strip(), max(ranks)))
-        return variants
-
-    def get_methods_for_context(self, context: str) -> List[str]:
-        """
-        Get the prioritised list of methods applicable in an execution environment.
-
-        Applicability is cumulative: a method is applicable in ``context`` when its
-        level is the same as or poorer than the environment's own level, so a web
-        environment can use content-, accessibility- and visual/input-level methods,
-        a desktop environment accessibility- and visual/input-level methods, and a
-        screen environment visual/input-level methods only. The list is ordered by
-        level — content-level first, then accessibility-level, then visual/input-level
-        — keeping the pattern file's order within a level, and holds at most
-        ``MAX_RECOMMENDED_METHODS`` entries.
-
-        Args:
-            context: Execution context (web, desktop, screen, unknown)
-
-        Returns:
-            Method names, highest priority first. Empty when the pattern does not
-            support the context or defines no applicable variant.
-        """
-        if context not in self.contexts or context not in _ENVIRONMENT_RANK:
-            return []
-
-        floor = _ENVIRONMENT_RANK[context]
-        applicable = sorted(
-            (v for v in self._variants() if v[1] >= floor),
-            key=lambda v: v[1],  # stable: keeps the file's order within a level
-        )
         methods: List[str] = []
-        for name, _level in applicable:
+        for name in self.variants.get(context) or []:
+            level = method_level(name)
+            if level is not None and _why_not(level, context, object_model):
+                continue
             if name not in methods:
                 methods.append(name)
         return methods[:MAX_RECOMMENDED_METHODS]
 
-    def describe_methods(self, context: str) -> List[dict]:
-        """Every variant the pattern defines, whether it applies in ``context``, and why.
+    def describe_methods(self, context: str, object_model: bool = True) -> List[dict]:
+        """Every method the pattern defines, whether it applies in ``context``, and why.
 
-        Explains ``get_methods_for_context``. The variants come in order of level, richest
-        first, which is the order of priority. An applicable variant carries its rank in
-        the prioritised list (1 is the recommendation); every variant carries the reason
-        it is or is not applicable.
+        Explains ``get_methods_for_context``. The methods of all the pattern's variants come in
+        order of interaction type, which is the order of priority. An applicable method carries its
+        rank in the prioritised list (1 is the recommendation).
         """
-        applicable = self.get_methods_for_context(context)
+        applicable = self.get_methods_for_context(context, object_model)
+        defined: List[str] = []
+        for env in ENVIRONMENTS:
+            for name in self.variants.get(env) or []:
+                if name not in defined:
+                    defined.append(name)
+        defined.sort(key=lambda m: (method_level(m) if method_level(m) is not None else 3))
+
         described = []
-        for name, level in sorted(self._variants(), key=lambda v: v[1]):
+        for name in defined:
+            level = method_level(name)
             is_applicable = name in applicable
+            if is_applicable:
+                why = why_method_applies(level, context) if level is not None else None
+            else:
+                why = self._why_not_applicable(name, level, context, object_model)
             described.append({
                 "method": name,
-                "level": _LEVEL_NAMES[level],
+                "level": _LEVEL_NAMES[level] if level is not None else None,
                 "applicable": is_applicable,
                 "rank": applicable.index(name) + 1 if is_applicable else None,
-                "why": self._why_applicable(level, context) if is_applicable
-                else self._why_not_applicable(level, context),
+                "why": why,
             })
         return described
 
-    @staticmethod
-    def _why_applicable(level: int, context: str) -> str:
-        """Why a variant of the given level is among the methods of ``context``."""
-        return why_method_applies(level, context)
-
-    def _why_not_applicable(self, level: int, context: str) -> str:
-        """Why a variant of the given level is not among the methods of ``context``."""
-        if context not in _ENVIRONMENT_RANK:
+    def _why_not_applicable(self, name: str, level: Optional[int], context: str, object_model: bool) -> str:
+        if context not in ENVIRONMENTS:
             return "The execution environment is unknown, so no variant can be chosen."
-        if context not in self.contexts:
-            return f"{self.name} is not defined for the {context} environment."
-        if level < _ENVIRONMENT_RANK[context]:
-            if level == 0:
-                return "Content-level methods act only on HTML elements, which only a web environment has."
-            return "Accessibility-level methods need the UI Automation tree, which a screen environment does not expose."
+        if not self.variants.get(context):
+            return f"{self.name} has no variant for the {context} environment."
+        if level is not None:
+            reason = _why_not(level, context, object_model)
+            if reason:
+                return reason
+        if name not in self.variants[context]:
+            return f"{self.name} does not define {name} in the {context} environment."
         return f"The prioritised list holds at most {MAX_RECOMMENDED_METHODS} methods."
 
-    def get_method_for_context(self, context: str) -> Optional[str]:
-        """
-        Get the top-priority method for the given execution environment.
-
-        Args:
-            context: Execution context (web, desktop, screen, unknown)
-
-        Returns:
-            The first method of ``get_methods_for_context``, or None when there is none.
-        """
-        methods = self.get_methods_for_context(context)
+    def get_method_for_context(self, context: str, object_model: bool = True) -> Optional[str]:
+        """The top-priority method for the execution environment, or None when there is none."""
+        methods = self.get_methods_for_context(context, object_model)
         return methods[0] if methods else None
 
 
-def explain_missing_method(pattern: Optional[Pattern], environment: str) -> Optional[str]:
+def deletes_element_on_screen(pattern: Optional[Pattern], environment: str, deletes: Optional[str]) -> bool:
+    """A Delete of an element itself in the screen environment: elements can be identified on the
+    screen but not structurally deleted, so no method applies (deleting content still can)."""
+    return (
+        pattern is not None and pattern.action.lower() == "delete"
+        and environment == "screen" and deletes == "element"
+    )
+
+
+def explain_missing_method(
+    pattern: Optional[Pattern], environment: str, object_model: bool = True, deletes: Optional[str] = None,
+) -> Optional[str]:
     """Explain why no method can be recommended, or None when the pattern has one.
 
     Used by both the web pipeline and the CLI so they report the same reason.
@@ -291,7 +208,10 @@ def explain_missing_method(pattern: Optional[Pattern], environment: str) -> Opti
     """
     if pattern is None:
         return "No method: no pattern matched this activity, which is not covered by the pattern collection."
-    if pattern.get_method_for_context(environment) is not None:
+    if deletes_element_on_screen(pattern, environment, deletes):
+        return ("No method for the screen environment: deleting an element itself needs a structure to "
+                "remove it from, and on the screen elements can be identified but not structurally deleted.")
+    if pattern.get_method_for_context(environment, object_model) is not None:
         return None
     if environment not in _KNOWN_ENVIRONMENTS:
         return "No method: the execution environment could not be determined from the log attributes."
@@ -299,6 +219,15 @@ def explain_missing_method(pattern: Optional[Pattern], environment: str) -> Opti
     message = f"No method for the {environment} environment: {pattern.name} has no {environment} variant"
     reason = pattern.unsupported_reasons.get(environment)
     return f"{message} ({reason})." if reason else f"{message}."
+
+
+def recommend_methods(
+    pattern: Optional[Pattern], environment: str, object_model: bool = True, deletes: Optional[str] = None,
+) -> List[str]:
+    """The prioritised methods of an activity (step 7), honouring the Delete-on-screen exception."""
+    if pattern is None or deletes_element_on_screen(pattern, environment, deletes):
+        return []
+    return pattern.get_methods_for_context(environment, object_model)
 
 
 @dataclass
@@ -322,14 +251,16 @@ class MethodRecommendation:
     inference_evidence: Optional[List[str]] = None
     inference_reasoning: Optional[str] = None
     method_note: Optional[str] = None  # why no method was recommended (None when one was)
-    target: Optional[str] = None  # the concrete target element, e.g. "First Name field"
+    target: Optional[str] = None  # the concrete target object, e.g. "First Name field"
     # Prioritised methods (highest first, at most three); ``method`` is the first of them.
     methods: List[str] = field(default_factory=list)
     # Why the environment and the methods were decided, as the web workspace shows them: what the
-    # events record for each environment's indicator columns, and every variant of the pattern with
+    # events record for each environment's indicator columns, and every method of the pattern with
     # whether it applies in the environment.
     environment_evidence: Optional[dict] = None
     method_variants: List[dict] = field(default_factory=list)
+    # The object model attributes the events record (desktop object model methods need one).
+    object_model_evidence: Optional[dict] = None
 
     def to_dict(self) -> dict:
         """Convert to dictionary for output."""
@@ -356,5 +287,6 @@ class MethodRecommendation:
             "target": self.target,
             "environment_evidence": self.environment_evidence,
             "method_variants": list(self.method_variants),
+            "object_model_evidence": self.object_model_evidence,
         }
         return recommendation_record

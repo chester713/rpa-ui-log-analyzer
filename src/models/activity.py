@@ -23,6 +23,7 @@ class Activity:
         target_id: Optional[str] = None,
         context: Optional[str] = None,
         deletes: Optional[str] = None,
+        object_level: Optional[str] = None,
     ):
         self.name = name
         self.confidence = max(0.0, min(1.0, confidence))
@@ -33,10 +34,13 @@ class Activity:
         self.is_implicit = is_implicit
         self.group_index = group_index
         self.pattern_name = pattern_name  # LLM-assigned pattern name; resolved against the pattern library
-        self.target = target  # readable name of the target UI element, None for page-level actions
+        self.target = target  # readable name of the target object, None for page- or application-level actions
         self.target_id = target_id  # identity used to tell whether two activities share a target
         self.context = context  # where the target resides, phrased to follow it, e.g. "on rpachallenge.com in Edge"
-        # What a Delete Element activity deletes, as the LLM said: "content" (data held by an element,
+        # The AOMC object level of the target (UI element, UI group, Application or System): returned
+        # by the LLM for a recorded activity (step 3), set by the rule for an implicit one.
+        self.object_level = object_level
+        # What a Delete activity deletes, as the LLM said: "content" (data held by an element,
         # which stays, e.g. the text in a text field) or "element" (the element itself). None otherwise.
         self.deletes = deletes
         # What each implicit-activity rule (switch, find, focus) decided for this activity and why:

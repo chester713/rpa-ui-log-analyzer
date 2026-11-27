@@ -3,29 +3,27 @@
 ## Action
 Refresh
 
-## Object
-Element
-
-## Method
-HTML DOM manipulation (Web) / UI Automation tree manipulation (Desktop) / Hardware simulation (Visual)
-
 ## Category
 Control
 
-## Contexts
-- web
-- desktop
-- screen
+## Objects
+UI group, Application
+
+## Variants
+- web: Object model manipulation; Accessibility tree manipulation; Input event simulation
+- desktop: Object model manipulation; Accessibility tree manipulation; Input event simulation
+- screen: Input event simulation
 
 ## Description
-This pattern enables a bot to update or reload the current state of a user interface element or view to reflect the most recent data. Refreshing triggers a re-render or re-query of UI content.
+The Refresh pattern enables a bot to reload the content of a UI group or application, such as a page or view, to reflect the latest data. Data shown on an interface may become outdated through asynchronous updates or background processing, so the bot re-synchronises the interface before acting on it. In a desktop application, the object model supports Refresh where the application reloads its content from the source (e.g. refreshing external data connections in Excel); recalculation is not a Refresh, as it recomputes rather than reloads content.
 
-This pattern has three variants:
-1. HTML element → HTML DOM manipulation → Web environment
-2. UI element → UI Automation tree manipulation → Web/Desktop environment
-3. Visual element → Hardware simulation → Web/Desktop/Screen environment
+## Applicability
+- The displayed state may not reflect the latest state of the underlying system or data source
+- An up-to-date state is required before subsequent interaction or decision-making
+- The interface provides a refresh, reload or update mechanism
 
 ## Operation
-- Web: JavaScript execution triggering DOM updates or page reload (location.reload())
-- Desktop: UI Automation patterns for update/refresh behaviours
-- Visual: Hardware input simulation (mouse clicks or keyboard inputs to activate refresh control)
+The bot refreshes the container of the target: through the object model (e.g. location.reload() in a web page), through accessibility-level control patterns that support refreshing, or through simulated mouse clicks or keystrokes on the refresh control.
+
+## Example
+A bot monitors the status of customer orders in a web-based system and periodically reloads the page with location.reload(), so that it reads the latest information.

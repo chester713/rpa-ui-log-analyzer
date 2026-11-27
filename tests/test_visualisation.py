@@ -211,22 +211,35 @@ def test_the_figures_count_each_kind_of_activity(model) -> None:
 # ── the methods ──────────────────────────────────────────────────────────────
 
 def test_a_method_has_its_family_level_and_the_reason_it_applies(by_no) -> None:
+    # This export was written before AOMC: its method names are mapped to the AOMC families.
     assert [(m["name"], m["family"], m["level"], m["level_name"]) for m in by_no[6]["methods"]] == [
-        ("DOM manipulation", "DOM manipulation", 0, "content-level"),
-        ("UI Automation manipulation", "UIA manipulation", 1, "accessibility-level"),
-        ("Hardware simulation", "Hardware simulation", 2, "visual and input level"),
+        ("DOM manipulation", "Object model manipulation", 0, "object model-based"),
+        ("UI Automation manipulation", "Accessibility tree manipulation", 1, "accessibility-based"),
+        ("Hardware simulation", "Input event simulation", 2, "surface"),
     ]
     assert [m["why"] for m in by_no[6]["methods"]] == [
-        "A web environment has content-level methods of its own.",
-        "Applicable by cumulation: a web object can also be acted on by accessibility-level methods.",
-        "Applicable by cumulation: a web object can also be acted on by visual and input level methods.",
+        "A web page exposes its DOM, the object model of the page.",
+        "Browsers map the elements of a web page to the operating system's accessibility API.",
+        "All interfaces ultimately consist of pixels, so surface methods apply in every context.",
     ]
-    assert by_no[2]["methods"][0]["why"] == "A desktop environment has accessibility-level methods of its own."
+    assert by_no[2]["methods"][0]["why"] == (
+        "A desktop application's UI components are exposed through accessibility APIs such as UI Automation.")
 
 
 def test_the_wording_of_a_pattern_file_is_kept_next_to_its_family(by_no) -> None:
     assert [(m["name"], m["family"]) for m in by_no[1]["methods"]] == [
-        ("UIA Tree Parsing", "UIA parsing"), ("Visual Recognition", "Visual recognition")]
+        ("UIA Tree Parsing", "Accessibility tree parsing"), ("Visual Recognition", "Visual recognition")]
+
+
+def test_an_export_in_aomc_terms_is_drawn_with_its_families_and_categories() -> None:
+    close = _activity(1, "Close challenge.xlsx in Excel", "Close", "Close", "UI group", "challenge.xlsx window",
+                      "desktop", "Object model manipulation",
+                      "Object model manipulation > Accessibility tree manipulation > Input event simulation")
+    (activity,) = build_model(rows_from_export(_export(_event(0, "Excel", "closeWorkbook", close))))["activities"]
+
+    assert (activity["pattern"], activity["category"], activity["object_type"]) == ("Close", "Control", "UI group")
+    assert [m["family"] for m in activity["methods"]] == [
+        "Object model manipulation", "Accessibility tree manipulation", "Input event simulation"]
 
 
 def test_the_selected_method_is_found_by_name_and_is_the_first_when_none_is_named(by_no) -> None:

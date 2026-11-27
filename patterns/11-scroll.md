@@ -3,33 +3,26 @@
 ## Action
 Scroll
 
-## Object
-Element
-
-## Method
-HTML DOM manipulation (Web) / UI Automation tree manipulation (Desktop) / Hardware simulation (Visual)
-
 ## Category
 Control
 
-## Contexts
-- web
-- desktop
-- screen
+## Objects
+UI group
+
+## Variants
+- web: Object model manipulation; Accessibility tree manipulation; Input event simulation
+- desktop: Object model manipulation; Accessibility tree manipulation; Input event simulation
+- screen: Input event simulation
 
 ## Description
-The Scroll pattern enables the bot to perform scrolling actions to reveal UI elements that are not currently visible within the viewport.
-
-This pattern has three variants:
-1. HTML element → HTML DOM manipulation → Web environment
-2. UI element → UI Automation tree manipulation → Web/Desktop environment
-3. Visual element → Hardware simulation → Web/Desktop/Screen environment
-
-Note: May not be required when DOM-based methods are available (can access elements without visibility).
+The Scroll pattern enables a bot to adjust the viewport of a scrollable container, such as a web page, document or list, to reveal hidden content, so that elements outside the visible region can be interacted with. Scrolling matters most for visual recognition, which only detects what is visible; object model methods can usually reach elements without scrolling, but scrolling is still needed where visibility is required or the interface loads content as it scrolls into view (lazy loading, dynamic rendering, table controls that load rows on scrolling).
 
 ## Applicability
-- Target element is currently not visible and cannot be interacted with
-- Target element is located in a scrollable region (web page, document)
+- The target element is not currently visible and cannot be interacted with
+- The target is located in a scrollable container
 
 ## Operation
-The bot identifies the scrollable container, determines scrolling direction, performs scrolling actions (UI Automation control or hardware simulation), and iterates until target element is revealed.
+The bot identifies the scrollable container and the direction to scroll, and scrolls through the object model, accessibility-level control of the container, or simulated input (mouse wheel, keystrokes). After each scroll, it checks whether the target has become visible, and repeats until it is or a stopping condition is met.
+
+## Example
+A bot must click a "Submit" button at the bottom of a long web page. As the button is not initially visible, it sends repeated PageDown keystrokes until the button appears in the viewport, then clicks it.

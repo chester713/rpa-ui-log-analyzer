@@ -2,11 +2,11 @@
 
 import json
 from dataclasses import dataclass
-from typing import List, Dict, Any
+from typing import Any, Dict, List, Optional
 from ..parser.csv_loader import CSVLoader
 from ..models.event import Event
 from ..models.activity import Activity, EventActivityMapping
-from ..models.pattern import MethodRecommendation, explain_missing_method, object_type_for
+from ..models.pattern import MethodRecommendation, explain_missing_method, recommend_methods
 from ..inference.event_grouper import EventGrouper, LLMGroupRefiner
 from ..inference.activity_inferrer import ActivityInferrer
 from ..mapping.event_activity_mapper import EventActivityMapper
@@ -149,11 +149,12 @@ class DataPipeline:
         activities = [m.activity for m in mappings]
 
         # Recommend for the full enriched activity sequence — including the
-        # implicit "Find <element>" and "Switch Context" activities — so the CLI
+        # implicit Find, Focus and Switch instance activities — so the CLI
         # matches the web pipeline rather than emitting main activities only.
         enriched = getattr(self.mapper, "enriched_activities", activities)
         recommendations = self._create_recommendations(
-            enriched, groups, self.loader.detected_environment_columns
+            enriched, groups, self.loader.detected_environment_columns,
+            self.loader.detected_object_model_columns,
         )
 
         statistics = {
@@ -175,6 +176,7 @@ class DataPipeline:
                 "data_context": context_attributes,
                 "element": element_attributes,
                 "environment": self.loader.detected_environment_columns,
+                "object_model": list(self.loader.detected_object_model_columns or []),
             },
             # Which model produced this result: the first task may have switched to the
             # backup model, and every later step of the run stayed on it.
@@ -194,17 +196,19 @@ class DataPipeline:
         activities: List[Activity],
         groups: List[Any],
         environment_columns: Dict[str, List[str]] = None,
+        object_model_columns: Optional[List[str]] = None,
     ) -> List[MethodRecommendation]:
         """Create one (prioritised) method recommendation per inferred activity.
 
         The execution environment is decided from the indicator columns the LLM
         identified for each environment when the log was loaded.
 
-        Operates on the full enriched activity sequence (main + implicit Find /
-        Switch-Context activities), looking up each activity's source group by
-        ``group_index``. Mirrors the web pipeline's step 4/6 logic.
+        Operates on the full enriched activity sequence (main + implicit Find, Focus and
+        Switch instance activities), looking up each activity's source group by
+        ``group_index``. Mirrors the web pipeline's steps 5 to 7.
         """
         from ..matching import PATTERNS, PatternMatcher
+        from ..matching.pattern_matcher import object_model_evidence
 
         recommendations = []
         matcher = PatternMatcher(PATTERNS)
@@ -216,18 +220,24 @@ class DataPipeline:
             evidence = environment_evidence(events, environment_columns)
             context, deciding = richest_environment(evidence)
 
+            # In the desktop environment, object model methods apply only where the events
+            # record an attribute of the application's object model.
+            om_recorded = object_model_evidence(events, object_model_columns)
+
             # Switching between applications, windows or browser tabs is an operation of
-            # the desktop, so a Switch Context activity always takes the desktop
+            # the desktop, so a Switch instance activity always takes the desktop
             # environment (step 6 of the approach).
             is_context_switch = activity.activity_type == "context_switch"
             if is_context_switch:
-                context, deciding, evidence = "desktop", {}, None
+                context, deciding, evidence, om_recorded = "desktop", {}, None, {}
             method_environment = context
+            object_model = bool(om_recorded)
+            deletes = None if activity.is_implicit else getattr(activity, "deletes", None)
 
             # The pattern is matched by name only. If it has no variant for the
             # environment, the pattern is kept and the method note says why.
             pattern = matcher.match(activity)
-            methods = pattern.get_methods_for_context(method_environment) if pattern else []
+            methods = recommend_methods(pattern, method_environment, object_model, deletes)
             method = methods[0] if methods else None
 
             event_indices = [e.row_index for e in events if e.row_index is not None]
@@ -235,13 +245,13 @@ class DataPipeline:
             context_switch_from = group.previous_app if (is_context_switch and group) else None
             context_switch_to = group.current_app if (is_context_switch and group) else None
 
-            # Action and Object come from the canonical Pattern matched via the
-            # LLM-assigned pattern name — mirrors the web pipeline (step 3/6).
-            # No pattern match means no action/object, rather than a heuristic guess.
+            # The action comes from the pattern matched via the LLM-assigned pattern name and
+            # the object from the object level the LLM gave the target (step 3); implicit
+            # activities take theirs from the rule that inserted them. Mirrors the web pipeline.
             recommendation = MethodRecommendation(
                 activity_name=activity.name,
                 activity_action=pattern.action if pattern else None,
-                activity_object=object_type_for(pattern, method_environment),
+                activity_object=getattr(activity, "object_level", None),
                 events=event_indices,
                 execution_environment=context,
                 pattern=pattern,
@@ -253,10 +263,11 @@ class DataPipeline:
                 context_switch=is_context_switch,
                 context_switch_from=context_switch_from,
                 context_switch_to=context_switch_to,
-                method_note=explain_missing_method(pattern, method_environment),
+                method_note=explain_missing_method(pattern, method_environment, object_model, deletes),
                 target=getattr(activity, "target", None),
                 environment_evidence=evidence,
-                method_variants=pattern.describe_methods(method_environment) if pattern else [],
+                method_variants=pattern.describe_methods(method_environment, object_model) if pattern else [],
+                object_model_evidence=om_recorded,
             )
             recommendations.append(recommendation)
 

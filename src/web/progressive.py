@@ -61,7 +61,8 @@ STAGE_LOGIC: Dict[str, List[List[str]]] = {
         ["Attribute roles", "Loggers name attributes differently, so when the log is loaded an LLM (prompt P2) "
          "identifies the role of each attribute by what it describes, not by its name: the application "
          "(software context), the further context such as webpage, window or worksheet (data context), "
-         "the target element, and the attributes indicating each execution environment. The activity-name "
+         "the target element, the attributes indicating each execution environment, and the attributes that "
+         "come from an application's object model (such as workbook or cell range). The activity-name "
          "attribute is proposed by the LLM (prompt P1) and confirmed or changed by the analyst before the analysis starts."],
         ["Software context first", "Traversing the log in temporal order, consecutive events stay in the same "
          "interaction segment as long as they share their software context; a change of the recorded "
@@ -93,15 +94,21 @@ STAGE_LOGIC: Dict[str, List[List[str]]] = {
     "normalise": [
         ["Pattern vocabulary", "In place of the SME, an LLM (prompt P4) normalises each UI activity to the "
          "terminology of the pattern collection, choosing by the meaning of the interaction rather than the "
-         "words of the log: a click on a button activates it, a click on a text field focuses it."],
+         "words of the log: a click on a button activates it, a click on a text field focuses it, closing a "
+         "window or workbook closes it."],
         ["Action from the pattern", "The LLM returns the pattern of the UI activity. No two patterns share an "
          "action, so the pattern determines the normalised action; normalisation and pattern matching (step 5) "
          "are one judgement here."],
         ["Name: action + object + context", "Each UI activity is named by its action, its target object and the "
          "context the object resides in, e.g. 'Write First Name field on rpachallenge.com in Edge'. Input "
          "values are not part of the name."],
+        ["Object level", "The LLM also gives the object level of the target, one of the four levels of the UI "
+         "hierarchy in AOMC: UI element (a button, a text field, a cell), UI group (a window, a dialog, a "
+         "worksheet, a web page), Application or System. The level must be one the pattern's action targets; "
+         "a level outside the four, or one the pattern does not target, stops the analysis."],
         ["Delete: element or data", "For a Delete the LLM also says whether the action deletes the element itself "
-         "(a window, a row) or data held by an element, such as the text in a text field. Step 4 uses the answer."],
+         "(a row, a worksheet) or data held by an element, such as the text in a text field. Steps 4 and 7 use "
+         "the answer."],
         ["Not covered", "If no pattern fits, the LLM returns none and the UI activity is reported as not covered "
          "by the pattern collection, rather than assigned to the closest pattern. A pattern name outside the "
          "collection stops the analysis."],
@@ -109,14 +116,14 @@ STAGE_LOGIC: Dict[str, List[List[str]]] = {
     "implicit": [
         ["Rules, in this order", "Some UI activities a bot must perform are not recorded. Three rules are applied, "
          "in this order, to each UI activity, each considering the activities already inserted."],
-        ["Switch context", "When a UI activity is recorded in a different application from the last application "
-         "recorded before it, a Switch Context activity is inserted. A missing application value is no evidence; "
+        ["Switch instance", "When a UI activity is recorded in a different application from the last application "
+         "recorded before it, a Switch instance activity is inserted. A missing application value is no evidence; "
          "a different webpage in the same application is not a switch. Switches between windows or tabs of one "
          "application are found only when the log records them."],
-        ["Find", "Every UI activity that acts on a target element requires the bot to locate it first: Read, "
-         "Observe, Write, Delete, Disable, Activate, Hover and Focus, and Scroll and Refresh when they act on an "
-         "element rather than a whole page. A Find is inserted unless the preceding activity targets the same "
-         "element. Open, Switch Context and Find itself need no Find."],
+        ["Find", "Every UI activity that acts on a target object requires the bot to locate it first: Read, "
+         "Observe, Write, Delete, Disable, Activate, Hover and Focus, and Scroll, Refresh and Close when they "
+         "name their target rather than acting on a whole page or application. A Find is inserted unless the "
+         "preceding activity targets the same object. Open, Switch instance and Find itself need no Find."],
         ["Focus", "Writing requires the element to be focused for input, and so does deleting data within a text "
          "field (deleting an element itself, such as a window, does not). If the preceding activity does not focus "
          "it, a Focus activity is inserted. An element is therefore found, then focused, then written to or deleted "
@@ -133,29 +140,38 @@ STAGE_LOGIC: Dict[str, List[List[str]]] = {
          "variant for its environment."],
     ],
     "environment": [
-        ["Richest environment", "The execution environment of a UI activity is the richest one indicated by the "
-         "attributes recorded for any of its events: web (HTML element or browser location), then desktop "
-         "(native application interface or document structure), then screen (screen coordinates). A browser "
-         "event also records desktop and screen attributes, so the richest one recorded is the richest interface "
-         "representation available to a bot."],
-        ["Object type", "The environment determines the object type: an HTML element (web), a UI element (desktop) "
-         "or a visual element (screen). It is a property of the object; a poorer method chosen later does not "
-         "change it. Switch Context acts on a context."],
-        ["Implicit activities", "Find and Focus take the environment of the UI activity they precede. Switch Context "
+        ["Richest environment", "The execution environment (the context, in AOMC) of a UI activity is the richest "
+         "one indicated by the attributes recorded for any of its events: web (HTML element or browser location), "
+         "then desktop (native application interface or document structure), then screen (screen coordinates). "
+         "A browser event also records desktop and screen attributes, so the richest one recorded is the richest "
+         "interface representation available to a bot."],
+        ["Object model", "In the desktop environment, an application exposes an object model only sometimes. The "
+         "rules note whether the events record an attribute the LLM identified as coming from an application's "
+         "object model (such as workbook or cell range); step 7 uses it. A web page always exposes its DOM."],
+        ["Object type", "The object type is the object level the LLM gave the target in step 3: UI element, UI "
+         "group, Application or System. It does not depend on the environment: a dialog is a UI group in a web "
+         "page, a desktop application or a virtual desktop. Find takes the level of the activity it precedes, "
+         "Focus targets a UI element and Switch instance an application."],
+        ["Implicit activities", "Find and Focus take the environment of the UI activity they precede. Switch instance "
          "always takes the desktop environment: switching between applications, windows or browser tabs is an "
          "operation of the desktop."],
         ["Unknown", "If no attribute indicating an environment is recorded for any event of the UI activity, the "
          "environment is reported as unknown and no method is recommended."],
     ],
     "methods": [
-        ["Cumulative applicability", "An object in a richer environment can also be acted on by the methods of every "
-         "poorer level: an HTML element is part of the DOM, exposed in the UI Automation tree and rendered on screen."],
-        ["Prioritised list", "The applicable variants of the matched pattern are listed in order of level: "
-         "content-level (DOM) first, then accessibility-level (UI Automation), then visual recognition and "
-         "hardware simulation. A pattern defines at most one variant per level, so the list has at most three methods."],
-        ["No method", "If the pattern defines no variant for the environment (e.g. Switch Context on screen), or the "
+        ["One variant per context", "Each pattern has a variant for each context it supports, listing the methods "
+         "that apply there. A web page exposes its DOM (an object model), the accessibility tree and its pixels; a "
+         "desktop application exposes the accessibility tree, its pixels and, where it has one, an object model; "
+         "on the screen only pixels reach the bot, so only surface methods apply."],
+        ["Prioritised list", "The methods of the variant are listed by interaction type: object model-based "
+         "(object model parsing or manipulation) first, then accessibility-based (accessibility tree parsing or "
+         "manipulation), then surface (visual recognition, input event simulation). In the desktop environment, "
+         "object model methods are listed only when the events record an attribute of the application's object "
+         "model. A variant has at most one method per type, so the list has at most three methods."],
+        ["No method", "If the pattern has no variant for the environment (e.g. Switch instance on screen), or the "
          "environment is unknown, or the UI activity is not covered by the collection, no method is recommended "
-         "and the reason is stated."],
+         "and the reason is stated. Deleting an element itself has no method on the screen, where elements cannot "
+         "be structurally removed."],
         ["Designer's choice", "The first method is the recommendation. On the results page the analyst can select "
          "another method from the list for each activity; the export uses the selected method."],
     ],
@@ -267,6 +283,7 @@ def _serialize_activity(a):
         "target_id": a.target_id,
         "context": getattr(a, "context", None),
         "deletes": getattr(a, "deletes", None),
+        "object_level": getattr(a, "object_level", None),
         "rule_checks": list(getattr(a, "rule_checks", None) or []),
     }
 
@@ -331,6 +348,7 @@ def _compute_step1(store):
         "context_attributes": context_attributes,
         "environment_columns": loader.detected_environment_columns,
         "element_columns": element_attributes,
+        "object_model_columns": list(loader.detected_object_model_columns or []),
         # The model this analysis runs on (every later step stays on it).
         "llm_model": getattr(llm_client, "model", None),
         "llm_backup_used": bool(getattr(llm_client, "used_backup", False)),
@@ -340,16 +358,20 @@ def _compute_step1(store):
 def compute_recommendations(step1: dict, step2: dict) -> List[dict]:
     """Steps 5 to 7 for every activity of the sequence (recorded and implicit)."""
     from src.matching import PATTERNS
-    from src.matching.pattern_matcher import environment_evidence, richest_environment
-    from src.models.pattern import explain_missing_method, explain_object_type, object_type_for
+    from src.matching.pattern_matcher import environment_evidence, object_model_evidence, richest_environment
+    from src.models.pattern import explain_missing_method, recommend_methods
 
     patterns_by_name = {p.name.lower(): p for p in PATTERNS}
     groups = step1["groups"]
     environment_columns = step1.get("environment_columns")
+    object_model_columns = step1.get("object_model_columns") or []
     by_group = {}
+    om_by_group = {}
     for g in groups:
-        evidence = environment_evidence(_reconstruct_events(g["events"]), environment_columns)
+        events = _reconstruct_events(g["events"])
+        evidence = environment_evidence(events, environment_columns)
         by_group[g["group_index"]] = (*richest_environment(evidence), evidence)
+        om_by_group[g["group_index"]] = object_model_evidence(events, object_model_columns)
 
     records = []
     for a in step2["activities"]:
@@ -357,14 +379,19 @@ def compute_recommendations(step1: dict, step2: dict) -> List[dict]:
         is_switch = a.get("activity_type") == "context_switch"
         if is_switch:
             environment, deciding, evidence = "desktop", {}, None
-            environment_note = ("Switch Context always takes the desktop environment: switching between "
+            om_recorded = {}
+            environment_note = ("Switch instance always takes the desktop environment: switching between "
                                 "applications, windows or browser tabs is an operation of the desktop.")
         else:
             environment, deciding, evidence = by_group.get(a.get("group_index"), ("unknown", {}, None))
+            om_recorded = om_by_group.get(a.get("group_index"), {})
             environment_note = None
             if a.get("is_implicit"):
                 environment_note = "Takes the environment of the UI activity it precedes."
-        methods = pattern.get_methods_for_context(environment) if pattern else []
+        object_model = bool(om_recorded)
+        deletes = None if a.get("is_implicit") else a.get("deletes")
+        methods = recommend_methods(pattern, environment, object_model, deletes)
+        object_type, object_type_note = _object_type(a, pattern)
 
         # Step 5: where the pattern comes from.
         if a.get("is_implicit"):
@@ -386,18 +413,42 @@ def compute_recommendations(step1: dict, step2: dict) -> List[dict]:
             "pattern_description": pattern.description if pattern else None,
             "match_source": match_source,
             "match_note": match_note,
-            "object_type": object_type_for(pattern, environment),
-            "object_type_note": explain_object_type(pattern, environment),
+            "object_type": object_type,
+            "object_type_note": object_type_note,
             "environment": environment,
             "deciding": deciding,
             "environment_evidence": evidence,
             "environment_note": environment_note,
+            "object_model": object_model,
+            "object_model_evidence": om_recorded,
             "methods": methods,
             "method": methods[0] if methods else None,
-            "method_variants": pattern.describe_methods(environment) if pattern else [],
-            "method_note": explain_missing_method(pattern, environment),
+            "method_variants": pattern.describe_methods(environment, object_model) if pattern else [],
+            "method_note": explain_missing_method(pattern, environment, object_model, deletes),
         })
     return records
+
+
+def _object_type(activity: dict, pattern) -> tuple:
+    """The object type (AOMC object level) of an activity, and where it comes from."""
+    level = activity.get("object_level")
+    kind = activity.get("activity_type")
+    if kind == "context_switch":
+        return level, "Switch instance changes the active application, so it targets an application."
+    if activity.get("is_implicit"):
+        if (activity.get("pattern_name") or "").lower() == "focus":
+            return level, "Focus targets the UI element that the activity after it writes to or deletes from."
+        if level:
+            return level, "Find locates the target of the activity it precedes, so it takes that object level."
+        return None, "The activity it precedes has no object level, so neither has this Find."
+    if not level:
+        if "object_level" not in activity:
+            return None, "Not recorded: this analysis was normalised before object levels were returned."
+        return None, "The LLM gave no object level: no pattern of the collection fits this UI activity."
+    if pattern is None:
+        return level, "The object level the LLM gave the target in step 3 (prompt P4); no pattern is matched."
+    return level, (f"The object level the LLM gave the target in step 3 (prompt P4); {pattern.name} targets "
+                   f"{', '.join(pattern.objects)}.")
 
 
 def _run_step2_thread(aid):
@@ -451,8 +502,12 @@ def _run_step2_thread(aid):
 
 # ── The view shown by the workspace and results pages ─────────────────────────
 
-_RULE_OF_PATTERN = {"Switch Context": "switch", "Find Element": "find", "Focus": "focus"}
-_RULE_LABEL = {"switch": "Switch context", "find": "Find", "focus": "Focus"}
+# The pattern each implicit-activity rule inserts (the names before AOMC, kept for stored analyses).
+_RULE_OF_PATTERN = {
+    "Switch instance": "switch", "Find": "find", "Focus": "focus",
+    "Switch Context": "switch", "Find Element": "find",
+}
+_RULE_LABEL = {"switch": "Switch instance", "find": "Find", "focus": "Focus"}
 
 _EXAMPLE_VALUES = 3
 _EXAMPLE_CHARS = 40
@@ -475,6 +530,7 @@ def _attribute_roles(columns, rows, step1, event_column) -> List[dict]:
     give(step1.get("application_attributes"), "Application (software context)")
     give(step1.get("context_attributes"), "Data context")
     give(step1.get("element_columns"), "Target element")
+    give(step1.get("object_model_columns"), "Object model")
     environment = step1.get("environment_columns") or {}
     for name in ("web", "desktop", "screen"):
         give(environment.get(name), f"{name.capitalize()} indicator")
@@ -659,6 +715,7 @@ def build_view(store) -> dict:
         "application": step1.get("application_attributes") or [],
         "context": step1.get("context_attributes") or [],
         "element": step1.get("element_columns") or [],
+        "object_model": step1.get("object_model_columns") or [],
         "environment": step1.get("environment_columns") or {},
         "attributes": _attribute_roles(columns, rows, step1, event_column),
     }
@@ -697,6 +754,7 @@ def build_view(store) -> dict:
             "target": a.get("target"),
             "context": a.get("context"),
             "deletes": None if implicit else a.get("deletes"),
+            "object_level": a.get("object_level"),
             "ui_activity": a.get("group_index"),
             "rows": a.get("source_events") or [],
             "confidence": None if implicit else a.get("confidence"),

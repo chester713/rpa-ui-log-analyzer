@@ -18,13 +18,12 @@ from src.matching import PATTERNS
 from src.matching.pattern_matcher import determine_environment, environment_evidence, richest_environment
 from src.models.activity import Activity
 from src.models.event import Event
-from src.models.pattern import explain_object_type
 from src.pipeline.data_pipeline import DataPipeline
 from src.web.progressive import _segmentation_summary, build_view, compute_recommendations
 from src.web.step_store import StepStore
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
-IMPLICIT_PATTERN = {"switch": "Switch Context", "find": "Find Element", "focus": "Focus"}
+IMPLICIT_PATTERN = {"switch": "Switch instance", "find": "Find", "focus": "Focus"}
 
 
 def _by_name(name):
@@ -48,9 +47,9 @@ def _checks(main):
 
 def test_every_rule_records_its_decision_and_reason_for_every_activity() -> None:
     groups = [_group(0, app="Excel"), _group(1, app="Edge"), _group(2, app="Edge")]
-    mains = [_main(0, "Read Element", "cell A2", "cell=A2"),
+    mains = [_main(0, "Read", "cell A2", "cell=A2"),
              _main(1, "Focus", "First Name field", "id=f"),
-             _main(2, "Write Element", "First Name field", "id=f")]
+             _main(2, "Write", "First Name field", "id=f")]
 
     add_implicit_activities(groups, mains, ["app"])
 
@@ -67,7 +66,7 @@ def test_every_rule_records_its_decision_and_reason_for_every_activity() -> None
     assert third["switch"] == {"rule": "switch", "inserted": False, "reason": "Recorded in Edge, the same application as before."}
     assert third["find"] == {
         "rule": "find", "inserted": False,
-        "reason": "Write Element acts on a target element, but the preceding activity (A1) already targets it, "
+        "reason": "Write acts on a target object, but the preceding activity (A1) already targets it, "
                   "so it is not located again.",
     }
     assert third["focus"] == {"rule": "focus", "inserted": False,
@@ -76,7 +75,7 @@ def test_every_rule_records_its_decision_and_reason_for_every_activity() -> None
 
 def test_a_check_gives_the_same_reason_as_the_activity_it_inserted() -> None:
     groups = [_group(0, app="Excel"), _group(1, app="Edge")]
-    mains = [_main(0, "Read Element", "cell A2", "cell=A2"), _main(1, "Write Element", "First Name field", "id=f")]
+    mains = [_main(0, "Read", "cell A2", "cell=A2"), _main(1, "Write", "First Name field", "id=f")]
 
     enriched = add_implicit_activities(groups, mains, ["app"])
 
@@ -90,9 +89,9 @@ def test_a_check_gives_the_same_reason_as_the_activity_it_inserted() -> None:
 def test_the_checks_agree_with_what_was_inserted_for_a_varied_log() -> None:
     groups = [_group(0, app="Excel"), _group(1, app="Edge"), _group(2, app="Edge"), _group(3),
               _group(4, app="Edge"), _group(5, app="Excel"), _group(6, app="Excel")]
-    mains = [_main(0, "Read Element", "cell A2", "cell=A2"), _main(1, "Focus", "field", "id=f"),
-             _main(2, "Write Element", "field", "id=f"), _main(3, "Scroll"), _main(4, "Open"),
-             _main(5, "Write Element", "cell B3", "cell=B3"), _main(6, None)]
+    mains = [_main(0, "Read", "cell A2", "cell=A2"), _main(1, "Focus", "field", "id=f"),
+             _main(2, "Write", "field", "id=f"), _main(3, "Scroll"), _main(4, "Open"),
+             _main(5, "Write", "cell B3", "cell=B3"), _main(6, None)]
 
     enriched = add_implicit_activities(groups, mains, ["app"])
 
@@ -113,9 +112,9 @@ def test_a_missing_application_is_no_evidence_of_a_switch() -> None:
 
 
 @pytest.mark.parametrize("pattern, target, reason", [
-    ("Open", None, "Open does not act on a target element, so it needs no Find."),
-    ("Scroll", None, "Scroll acts on the whole page or window here (no target element is named), so it needs no Find."),
-    (None, None, "Not covered by the pattern collection, so it is not known to act on a target element."),
+    ("Open", None, "Open does not act on a target object, so it needs no Find."),
+    ("Scroll", None, "Scroll acts on the whole page or application here (no target is named), so it needs no Find."),
+    (None, None, "Not covered by the pattern collection, so it is not known to act on a target object."),
 ])
 def test_an_activity_that_acts_on_no_element_needs_no_find(pattern, target, reason) -> None:
     mains = [_main(0, pattern, target)]
@@ -126,7 +125,7 @@ def test_an_activity_that_acts_on_no_element_needs_no_find(pattern, target, reas
 
 
 def test_a_write_after_something_other_than_a_focus_gets_a_focus() -> None:
-    mains = [_main(0, "Hover", "cell B3", "cell=B3"), _main(1, "Write Element", "cell B3", "cell=B3")]
+    mains = [_main(0, "Hover", "cell B3", "cell=B3"), _main(1, "Write", "cell B3", "cell=B3")]
 
     add_implicit_activities([_group(0, app="Excel"), _group(1, app="Excel")], mains, ["app"])
 
@@ -138,13 +137,13 @@ def test_a_write_after_something_other_than_a_focus_gets_a_focus() -> None:
 
 
 def _delete(i, deletes, target="First Name field", target_id="id=f"):
-    main = _main(i, "Delete Element", target, target_id)
+    main = _main(i, "Delete", target, target_id)
     main.deletes = deletes
     return main
 
 
 def test_a_delete_of_data_within_a_text_field_gets_a_focus() -> None:
-    mains = [_main(0, "Read Element", "cell A2", "cell=A2"), _delete(1, "content")]
+    mains = [_main(0, "Read", "cell A2", "cell=A2"), _delete(1, "content")]
 
     enriched = add_implicit_activities([_group(0, app="Excel"), _group(1, app="Edge")], mains, ["app"])
 
@@ -154,7 +153,7 @@ def test_a_delete_of_data_within_a_text_field_gets_a_focus() -> None:
                   "and the preceding activity does not focus it.",
     }
     assert [a.pattern_name for a in enriched] == [
-        "Find Element", "Read Element", "Switch Context", "Find Element", "Focus", "Delete Element"]
+        "Find", "Read", "Switch instance", "Find", "Focus", "Delete"]
 
 
 def test_a_delete_of_data_after_a_focus_on_the_same_field_needs_no_focus() -> None:
@@ -164,7 +163,7 @@ def test_a_delete_of_data_after_a_focus_on_the_same_field_needs_no_focus() -> No
 
     assert _checks(mains[1])["focus"] == {"rule": "focus", "inserted": False,
                                           "reason": "The preceding activity (A0) already focuses the element."}
-    assert [a.pattern_name for a in enriched] == ["Find Element", "Focus", "Delete Element"]
+    assert [a.pattern_name for a in enriched] == ["Find", "Focus", "Delete"]
 
 
 def test_a_delete_of_the_element_itself_needs_no_focus() -> None:
@@ -181,7 +180,7 @@ def test_a_delete_of_the_element_itself_needs_no_focus() -> None:
 
 
 def test_a_delete_that_does_not_say_what_it_deletes_gets_no_focus() -> None:
-    mains = [_main(0, "Delete Element", "window", "window=Book1")]
+    mains = [_main(0, "Delete", "window", "window=Book1")]
 
     add_implicit_activities([_group(0, app="Excel")], mains, ["app"])
 
@@ -221,41 +220,51 @@ def test_the_richest_environment_with_a_recorded_indicator_decides_and_none_mean
     assert richest_environment(environment_evidence(nothing, COLUMNS)) == ("unknown", {})
 
 
-def test_the_object_type_is_explained() -> None:
-    assert explain_object_type(_by_name("Write Element"), "web") == (
-        "Write Element acts on an element, which in the web environment has the object type HTML element.")
-    assert explain_object_type(_by_name("Switch Context"), "desktop") == (
-        "Switch Context acts on a context, whatever the environment.")
-    assert explain_object_type(_by_name("Write Element"), "unknown") == (
-        "The environment is unknown, so the object type is unknown too.")
-    assert explain_object_type(None, "web") is None
+def test_the_object_type_is_the_object_level_and_says_where_it_comes_from() -> None:
+    from src.web.progressive import _object_type
+
+    write = _by_name("Write")
+    recorded = {"pattern_name": "Write", "activity_type": "main", "is_implicit": False, "object_level": "UI element"}
+    assert _object_type(recorded, write) == (
+        "UI element", "The object level the LLM gave the target in step 3 (prompt P4); Write targets UI element.")
+    switch = {"pattern_name": "Switch instance", "activity_type": "context_switch", "is_implicit": True,
+              "object_level": "Application"}
+    assert _object_type(switch, _by_name("Switch instance"))[0] == "Application"
+    find = {"pattern_name": "Find", "activity_type": "prerequisite", "is_implicit": True, "object_level": "UI group"}
+    assert _object_type(find, _by_name("Find")) == (
+        "UI group", "Find locates the target of the activity it precedes, so it takes that object level.")
+    stored_before = {"pattern_name": "Write", "activity_type": "main", "is_implicit": False}
+    assert _object_type(stored_before, write) == (
+        None, "Not recorded: this analysis was normalised before object levels were returned.")
 
 
 # ── step 7: which variants of the pattern apply, and why ─────────────────────
 
-def test_every_variant_is_listed_with_its_rank_and_the_reason_it_applies_or_not() -> None:
-    write = _by_name("Write Element")
+def test_every_method_is_listed_with_its_rank_and_the_reason_it_applies_or_not() -> None:
+    write = _by_name("Write")
 
     web = write.describe_methods("web")
-    desktop = write.describe_methods("desktop")
+    desktop = write.describe_methods("desktop", object_model=False)
     screen = write.describe_methods("screen")
 
     assert [(v["level"], v["rank"]) for v in web] == [
-        ("content-level", 1), ("accessibility-level", 2), ("visual and input level", 3)]
-    assert web[0]["why"] == "A web environment has content-level methods of its own."
-    assert web[1]["why"] == "Applicable by cumulation: a web object can also be acted on by accessibility-level methods."
+        ("object model-based", 1), ("accessibility-based", 2), ("surface", 3)]
+    assert web[0]["why"] == "A web page exposes its DOM, the object model of the page."
+    assert web[1]["why"] == "Browsers map the elements of a web page to the operating system's accessibility API."
     assert [v["rank"] for v in desktop] == [None, 1, 2]
-    assert desktop[0]["why"] == "Content-level methods act only on HTML elements, which only a web environment has."
+    assert desktop[0]["why"] == ("No attribute of an application object model is recorded for this activity, so the "
+                                 "application is not known to expose one.")
+    assert [v["rank"] for v in write.describe_methods("desktop")] == [1, 2, 3]
     assert [v["rank"] for v in screen] == [None, None, 1]
     assert screen[1]["why"] == (
-        "Accessibility-level methods need the UI Automation tree, which a screen environment does not expose.")
+        "In the screen environment only the rendered pixels reach the bot, so only surface methods apply.")
 
 
-def test_a_pattern_without_a_variant_for_the_environment_says_so_for_every_variant() -> None:
-    switch = _by_name("Switch Context")
+def test_a_pattern_without_a_variant_for_the_environment_says_so_for_every_method() -> None:
+    switch = _by_name("Switch instance")
 
     assert [(v["applicable"], v["why"]) for v in switch.describe_methods("screen")] == [
-        (False, "Switch Context is not defined for the screen environment.")] * 2
+        (False, "Switch instance has no variant for the screen environment.")] * 2
     assert {v["why"] for v in switch.describe_methods("unknown")} == {
         "The execution environment is unknown, so no variant can be chosen."}
 
@@ -263,10 +272,11 @@ def test_a_pattern_without_a_variant_for_the_environment_says_so_for_every_varia
 def test_the_variants_marked_applicable_are_exactly_the_prioritised_methods() -> None:
     for pattern in PATTERNS:
         for environment in ("web", "desktop", "screen", "unknown"):
-            ranked = sorted((v for v in pattern.describe_methods(environment) if v["applicable"]),
-                            key=lambda v: v["rank"])
-            assert [v["method"] for v in ranked] == pattern.get_methods_for_context(environment), (
-                pattern.name, environment)
+            for object_model in (True, False):
+                ranked = sorted((v for v in pattern.describe_methods(environment, object_model) if v["applicable"]),
+                                key=lambda v: v["rank"])
+                assert [v["method"] for v in ranked] == pattern.get_methods_for_context(environment, object_model), (
+                    pattern.name, environment, object_model)
 
 
 # ── step 5: where each activity's pattern comes from ─────────────────────────
@@ -275,7 +285,7 @@ def test_each_match_says_where_its_pattern_comes_from() -> None:
     step1 = {"groups": [{"group_index": 0, "events": [{"event": "e", "row_index": 0, "attributes": {"URL": "u"}}]}],
              "environment_columns": {"web": ["URL"], "desktop": [], "screen": []}}
     step2 = {"activities": [
-        {"name": "Find X", "pattern_name": "Find Element", "activity_type": "prerequisite", "is_implicit": True,
+        {"name": "Find X", "pattern_name": "Find", "activity_type": "prerequisite", "is_implicit": True,
          "group_index": 0},
         {"name": "Close", "pattern_name": None, "activity_type": "main", "is_implicit": False, "group_index": 0},
         {"name": "Open", "pattern_name": "Open", "activity_type": "main", "is_implicit": False, "group_index": 0},
@@ -284,7 +294,7 @@ def test_each_match_says_where_its_pattern_comes_from() -> None:
     records = compute_recommendations(step1, step2)
 
     assert [r["match_source"] for r in records] == ["rule", "none", "llm"]
-    assert records[0]["match_note"] == "Inserted by the Find rule in step 4, which acts through the Find Element pattern."
+    assert records[0]["match_note"] == "Inserted by the Find rule in step 4, which acts through the Find pattern."
     assert records[1]["match_note"] == (
         "The LLM found no pattern of the collection that fits this UI activity (step 3), "
         "so nothing is matched and it is not covered.")
@@ -369,9 +379,11 @@ class _FillFormLLM:
             return json.dumps([[0], [1], [2, 3]])
         if "RPA (Robotic Process Automation) designer" in prompt:
             return json.dumps([
-                {"activity_name": "Read cell A2", "pattern": "Read Element", "target": "cell A2"},
-                {"activity_name": "Focus First Name field", "pattern": "Focus", "target": "First Name field"},
-                {"activity_name": "Write First Name field", "pattern": "Write Element", "target": "First Name field"},
+                {"activity_name": "Read cell A2", "pattern": "Read", "object_level": "UI element", "target": "cell A2"},
+                {"activity_name": "Focus First Name field", "pattern": "Focus", "object_level": "UI element",
+                 "target": "First Name field"},
+                {"activity_name": "Write First Name field", "pattern": "Write", "object_level": "UI element",
+                 "target": "First Name field"},
             ])
         raise AssertionError("unexpected prompt: " + prompt[:80])
 
@@ -436,7 +448,7 @@ def test_what_a_delete_deletes_is_stored_with_the_activity_and_reaches_the_view(
     from src.web.progressive import _serialize_activity
 
     assert _serialize_activity(_delete(0, "content"))["deletes"] == "content"
-    assert _serialize_activity(_main(0, "Write Element"))["deletes"] is None
+    assert _serialize_activity(_main(0, "Write"))["deletes"] is None
 
     monkeypatch.setattr("src.web.step_store._STORE_DIR", str(tmp_path / "progressive"))
     log = tmp_path / "log.csv"
@@ -452,11 +464,11 @@ def test_what_a_delete_deletes_is_stored_with_the_activity_and_reaches_the_view(
     store.save_step(2, {"activities": [
         {"name": "Delete text in First Name field", "confidence": 0.9, "evidence": [], "reasoning": "",
          "source_events": [0], "activity_type": "main", "is_implicit": False, "group_index": 0,
-         "pattern_name": "Delete Element", "target": "First Name field", "target_id": None, "context": None,
+         "pattern_name": "Delete", "target": "First Name field", "target_id": None, "context": None,
          "deletes": "content"},
     ]})
     store.save_step(3, {"recommendations": [
-        {"pattern": "Delete Element", "action": "Delete", "category": "Modification", "pattern_description": "d",
+        {"pattern": "Delete", "action": "Delete", "category": "Modification", "pattern_description": "d",
          "object_type": "HTML element", "environment": "web", "deciding": {"URL": "https://x/"},
          "environment_note": None, "methods": ["HTML DOM manipulation"], "method": "HTML DOM manipulation",
          "method_note": None},

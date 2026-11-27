@@ -28,6 +28,9 @@ class CSVLoader:
         self.detected_environment_columns: Optional[Dict[str, List[str]]] = None
         # columns that identify the target UI element (element id, XPath, cell, ...)
         self.detected_element_columns: Optional[List[str]] = None
+        # columns holding properties of an application's object model (workbook, worksheet, cell range,
+        # ...): where the events record one, desktop object model methods apply
+        self.detected_object_model_columns: Optional[List[str]] = None
 
     @staticmethod
     def _dedup_headers(raw_headers: List[str]) -> List[str]:
@@ -85,6 +88,7 @@ class CSVLoader:
         self.detected_switch_columns = context_cols.get("switch_columns") or None
         self.detected_environment_columns = context_cols.get("environment_columns")
         self.detected_element_columns = context_cols.get("element_columns") or None
+        self.detected_object_model_columns = context_cols.get("object_model_columns") or []
 
         if event_column is None:
             raise ValueError(
@@ -163,6 +167,7 @@ Return only one exact attribute name from the list above. No explanation."""
                 "switch_columns": [],
                 "environment_columns": {env: [] for env in _ENVIRONMENTS},
                 "element_columns": [],
+                "object_model_columns": [],
             }
 
         if self.llm_client is None:
@@ -188,7 +193,7 @@ Attributes (the activity-name attribute has already been identified and is exclu
 Sample values per attribute:
 {sample_str}
 
-Identify four attribute sets:
+Identify five attribute sets:
 1. "switch_attributes": attributes whose value identifies which application or process is active (e.g. application name, process name). A change in this value means the user switched to a different application. Do not include window or page titles: they change when the user navigates within one application.
 2. "group_attributes": attributes useful for grouping consecutive events into the same activity (includes switch_attributes plus things like URL, screen name, webpage, tab, element scope).
 3. "environment_attributes": attributes whose recorded value shows the execution environment the event took place in. Classify by what the attribute describes, not by its name:
@@ -197,6 +202,7 @@ Identify four attribute sets:
    - "screen": raw screen positions (e.g. x/y or mouse coordinates).
    An attribute belongs to at most one environment. Attributes that indicate none of them (timestamps, ids, case ids, typed values, clipboard content, free text) are left out.
 4. "element_attributes": attributes whose value identifies the specific UI element an event targets (e.g. element id or name, XPath, cell reference, UI Automation id or control name), in order of preference. Attributes describing the page, window or application are not element attributes.
+5. "object_model_attributes": attributes that hold properties of a desktop application's object model, the programmable objects the application exposes for automation, which represent its content (e.g. the workbook, worksheet, cell range or cell content of a spreadsheet application, the document or paragraph of a word processor). A recorded value shows that the application exposes an object model. Properties of the user interface itself (window title, UI Automation control type or path, screen coordinates) and of web pages (XPath, HTML tag, URL) are not object model attributes.
 
 Rules:
 - Only include attribute names that appear exactly in the list above.
@@ -205,7 +211,7 @@ Rules:
 - Return only valid JSON, no explanation.
 
 Format:
-{{"switch_attributes": ["a1"], "group_attributes": ["a1", "a2"], "environment_attributes": {{"web": ["a2"], "desktop": ["a1"], "screen": []}}, "element_attributes": ["a3"]}}"""
+{{"switch_attributes": ["a1"], "group_attributes": ["a1", "a2"], "environment_attributes": {{"web": ["a2"], "desktop": ["a1"], "screen": []}}, "element_attributes": ["a3"], "object_model_attributes": ["a4"]}}"""
 
         response = self.llm_client.complete(prompt)
         clean = (response or "").strip()
@@ -256,11 +262,16 @@ Format:
                     assigned.add(c)
         raw_elements = _role("element", [])
         element_cols = [c for c in raw_elements if c in candidates] if isinstance(raw_elements, list) else []
+        raw_object_model = _role("object_model", [])
+        object_model_cols = (
+            [c for c in raw_object_model if c in candidates] if isinstance(raw_object_model, list) else []
+        )
         return {
             "group_columns": group_cols,
             "switch_columns": switch_cols,
             "environment_columns": environment_columns,
             "element_columns": element_cols,
+            "object_model_columns": object_model_cols,
         }
 
     def _extract_detected_field(self, response: str, fieldnames: List[str]) -> str:

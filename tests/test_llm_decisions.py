@@ -174,11 +174,11 @@ class _FillFormLLM:
             return json.dumps([[0], [1], [2, 3]])
         if "RPA (Robotic Process Automation) designer" in prompt:
             return json.dumps([
-                {"activity_name": "Read cell A2", "pattern": "Read Element", "target": "cell A2",
+                {"activity_name": "Read cell A2", "pattern": "Read", "object_level": "UI element", "target": "cell A2",
                  "evidence": ["Get Cell in Excel"], "confidence": 0.9, "reasoning": "A cell is read from the workbook."},
-                {"activity_name": "Focus First Name field", "pattern": "Focus", "target": "First Name field",
+                {"activity_name": "Focus First Name field", "pattern": "Focus", "object_level": "UI element", "target": "First Name field",
                  "evidence": ["click on a text field"], "confidence": 0.8, "reasoning": "Clicking a text field focuses it."},
-                {"activity_name": "Write First Name field", "pattern": "Write Element", "target": "First Name field",
+                {"activity_name": "Write First Name field", "pattern": "Write", "object_level": "UI element", "target": "First Name field",
                  "evidence": ["Paste", "changeField"], "confidence": 0.9, "reasoning": "The value is pasted into the field."},
             ])
         raise AssertionError("unexpected prompt: " + prompt[:80])
@@ -199,6 +199,7 @@ def test_cli_json_carries_the_reasoning_and_the_attribute_roles(tmp_path) -> Non
         "data_context": ["Workbook", "URL"],
         "element": ["Element ID", "Cell range"],
         "environment": {"web": ["URL", "Element ID"], "desktop": ["Application", "Workbook", "Cell range"], "screen": []},
+        "object_model": [],
     }
 
 

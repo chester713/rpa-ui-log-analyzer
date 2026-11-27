@@ -34,8 +34,15 @@ _DATA_COLUMNS = ("browser_url", "url", "webpage", "workbook", "current_worksheet
 
 _VALUE_CHARS = 300  # a longer attribute value is cut in the model; the log keeps it whole
 _LABEL_CHARS = 40
-_SWITCH_NAME = re.compile(r"Switch context from (.+) to (.+)")
+_SWITCH_NAME = re.compile(r"Switch (?:context|instance) from (.+) to (.+)")
 _IMPLICIT_TYPE = re.compile(r"implicit \((\w+)\)")
+
+
+# Pattern names used before AOMC, which files exported earlier still carry.
+_FORMER_NAMES = {
+    "find element": "find", "read element": "read", "write element": "write",
+    "delete element": "delete", "disable element": "disable", "switch context": "switch instance",
+}
 
 
 @lru_cache(maxsize=1)
@@ -43,7 +50,9 @@ def _categories() -> Dict[str, str]:
     """Pattern name (lower case) -> category (Extraction, Modification or Control)."""
     from src.matching import PATTERNS
 
-    return {p.name.lower(): p.category for p in PATTERNS}
+    categories = {p.name.lower(): p.category for p in PATTERNS}
+    categories.update({old: categories[new] for old, new in _FORMER_NAMES.items() if new in categories})
+    return categories
 
 
 def _clip(value: Any, limit: int = _VALUE_CHARS) -> str:

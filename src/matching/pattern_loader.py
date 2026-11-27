@@ -3,11 +3,17 @@
 import os
 import re
 from typing import Dict, List
-from ..models.pattern import Pattern
+from ..models.pattern import ENVIRONMENTS, Pattern, canonical_object_level
 
 
 class PatternLoader:
-    """Loads RPA patterns from skill.md files."""
+    """Loads RPA UI interaction patterns from the pattern .md files.
+
+    A pattern file has the sections Action, Category, Objects (the AOMC object levels the action
+    targets, comma-separated), Variants (one line per context, ``- <context>: <method>; <method>``,
+    methods in order of priority), Description, and optionally Unsupported Environments
+    (``- <context>: <reason>``).
+    """
 
     def load_patterns(self, patterns_dir: str = "patterns") -> List[Pattern]:
         """
@@ -41,69 +47,58 @@ class PatternLoader:
         return patterns
 
     def _parse_pattern_file(self, filepath: str) -> Pattern:
-        """
-        Parse a pattern .md file to extract pattern fields.
-
-        Args:
-            filepath: Path to the .md file
-
-        Returns:
-            Pattern object
-        """
+        """Parse a pattern .md file into a Pattern."""
         with open(filepath, "r", encoding="utf-8") as f:
             content = f.read()
 
-        name = self._extract_section(content, "Pattern:") or os.path.basename(
-            filepath
-        ).replace(".md", "")
-        action = self._extract_section(content, "Action")
-        obj = self._extract_section(content, "Object")
-        method = self._extract_section(content, "Method")
-        category = self._extract_section(content, "Category")
-        contexts_str = self._extract_section(content, "Contexts") or ""
+        title = re.search(r"^#[ \t]*Pattern:[ \t]*(.+?)[ \t]*$", content, re.MULTILINE)
+        name = title.group(1) if title else os.path.basename(filepath).replace(".md", "")
+        action = self._section(content, "Action")
+        category = self._section(content, "Category")
 
-        contexts = []
-        for ctx in ["web", "desktop", "screen"]:
-            if ctx in contexts_str.lower():
-                contexts.append(ctx)
-
-        description = self._extract_section(content, "Description") or ""
+        objects = []
+        for token in re.split(r"[,\n]", self._section(content, "Objects")):
+            level = canonical_object_level(token.strip(" -*\t"))
+            if level and level not in objects:
+                objects.append(level)
 
         return Pattern(
             name=name.strip(),
-            action=action.strip() if action else "",
-            object=obj.strip() if obj else "",
-            method=method.strip() if method else "",
-            category=category.strip() if category else "Extraction",
-            contexts=contexts,
-            description=description.strip(),
-            unsupported_reasons=self._parse_unsupported_environments(content),
+            action=action.splitlines()[0].strip() if action else "",
+            category=category.splitlines()[0].strip() if category else "Extraction",
+            objects=objects,
+            variants=self._parse_variants(self._section(content, "Variants")),
+            description=self._section(content, "Description"),
+            unsupported_reasons=self._parse_unsupported_environments(self._section(content, "Unsupported Environments")),
         )
 
-    def _parse_unsupported_environments(self, content: str) -> Dict[str, str]:
-        """Read the optional '## Unsupported Environments' section.
+    @staticmethod
+    def _parse_variants(section: str) -> Dict[str, List[str]]:
+        """'- web: Object model parsing; Accessibility tree parsing' -> {'web': [...]}."""
+        variants: Dict[str, List[str]] = {}
+        for line in section.splitlines():
+            entry = re.match(r"\s*[-*]\s*(web|desktop|screen)\s*:\s*(.+?)\s*$", line, re.IGNORECASE)
+            if entry:
+                methods = [m.strip() for m in entry.group(2).split(";") if m.strip()]
+                variants[entry.group(1).lower()] = methods
+        return {env: variants[env] for env in ENVIRONMENTS if env in variants}
 
-        Each line has the form '- <environment>: <reason>' (environment is web,
-        desktop or screen) and explains why the pattern has no variant there.
-        """
-        section = re.search(
-            r"^##[ \t]*Unsupported Environments[ \t]*\n(.*?)(?=^##|\Z)",
-            content,
-            re.DOTALL | re.IGNORECASE | re.MULTILINE,
-        )
+    @staticmethod
+    def _parse_unsupported_environments(section: str) -> Dict[str, str]:
+        """'- <environment>: <reason>' lines: why the pattern has no variant there."""
         reasons: Dict[str, str] = {}
-        if section is None:
-            return reasons
-        for line in section.group(1).splitlines():
+        for line in section.splitlines():
             entry = re.match(r"\s*[-*]\s*(web|desktop|screen)\s*:\s*(.+?)\s*$", line, re.IGNORECASE)
             if entry:
                 reasons[entry.group(1).lower()] = entry.group(2).rstrip(".")
         return reasons
 
-    def _extract_section(self, content: str, section_name: str) -> str:
-        """Extract content after a section header."""
-        pattern = rf"{re.escape(section_name)}\s*(.*?)(?=\n##|\Z)"
-        match = re.search(pattern, content, re.DOTALL | re.IGNORECASE)
-        if match:
-            return match.group(1).strip()
-        return ""
+    @staticmethod
+    def _section(content: str, section_name: str) -> str:
+        """The text of a '## <section_name>' section, up to the next '##' heading."""
+        match = re.search(
+            rf"^##[ \t]*{re.escape(section_name)}[ \t]*\n(.*?)(?=^##[ \t]|\Z)",
+            content,
+            re.DOTALL | re.IGNORECASE | re.MULTILINE,
+        )
+        return match.group(1).strip() if match else ""

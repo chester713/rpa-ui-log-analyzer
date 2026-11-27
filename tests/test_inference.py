@@ -76,7 +76,7 @@ class _FakeLLM:
 
     def complete(self, _prompt):
         return (
-            '[{"activity_name": "%s", "pattern": "%s", '
+            '[{"activity_name": "%s", "pattern": "%s", "object_level": "UI element", '
             '"context_switch": {"detected": false, "from_context": null, "to_context": null}, '
             '"prerequisite": {"needed": false}, '
             '"evidence": ["clicked the button"], "confidence": 0.9, '

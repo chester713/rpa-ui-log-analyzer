@@ -115,7 +115,7 @@
                             <span class="step-title">Segment events by context</span>
                             <span class="badge badge-rule">Rule-based</span>
                         </div>
-                        <p class="step-desc">When the log is loaded, an LLM identifies the role of each attribute by what it describes, not by its name: the application (software context), the further context such as webpage, window or worksheet (data context), the target element, and the attributes indicating each execution environment. The activity-name attribute is proposed by the LLM and confirmed or changed by you. Consecutive events then stay in one <em>interaction segment</em> as long as they share their software context; within it, a change of webpage, worksheet or UI element starts a new segment. A value that was not recorded is no evidence of a change.</p>
+                        <p class="step-desc">When the log is loaded, an LLM identifies the role of each attribute by what it describes, not by its name: the application (software context), the further context such as webpage, window or worksheet (data context), the target element, the attributes indicating each execution environment, and those that come from an application's object model. The activity-name attribute is proposed by the LLM and confirmed or changed by you. Consecutive events then stay in one <em>interaction segment</em> as long as they share their software context; within it, a change of webpage, worksheet or UI element starts a new segment. A value that was not recorded is no evidence of a change.</p>
                     </div>
                 </div>
 
@@ -139,7 +139,7 @@
                             <span class="step-title">Normalise UI activities</span>
                             <span class="badge badge-llm">LLM</span>
                         </div>
-                        <p class="step-desc">An LLM normalises each UI activity to the vocabulary of the 13 RPA UI interaction patterns, by the meaning of the interaction rather than the words of the log, and names it by <strong>action + object + context</strong> (e.g. <em>Write First Name field on rpachallenge.com in Edge</em>). It returns the pattern, whose action is the normalised action, or none — the UI activity is then reported as not covered by the collection.</p>
+                        <p class="step-desc">An LLM normalises each UI activity to the vocabulary of the 14 RPA UI interaction patterns, by the meaning of the interaction rather than the words of the log, and names it by <strong>action + object + context</strong> (e.g. <em>Write First Name field on rpachallenge.com in Edge</em>). It returns the pattern, whose action is the normalised action, or none — the UI activity is then reported as not covered by the collection — and the object level of the target: UI element, UI group, application or system.</p>
                     </div>
                 </div>
 
@@ -151,7 +151,7 @@
                             <span class="step-title">Add implicit activities</span>
                             <span class="badge badge-rule">Rule-based</span>
                         </div>
-                        <p class="step-desc">UI activities a bot must perform but the log does not record are inserted by three rules, in this order: Switch context, Find, Focus (see below).</p>
+                        <p class="step-desc">UI activities a bot must perform but the log does not record are inserted by three rules, in this order: Switch instance, Find, Focus (see below).</p>
                     </div>
                 </div>
             </div>
@@ -180,7 +180,7 @@
                             <span class="step-title">Determine environment and object type</span>
                             <span class="badge badge-rule">Rule-based</span>
                         </div>
-                        <p class="step-desc">The execution environment is the richest one indicated by the attributes recorded for the UI activity's events: web, then desktop, then screen. It determines the object type: HTML, UI or visual element. Switch Context always takes the desktop environment; if no environment attribute is recorded, the environment is unknown.</p>
+                        <p class="step-desc">The execution environment (the context) is the richest one indicated by the attributes recorded for the UI activity's events: web, then desktop, then screen. In a desktop environment, the rules also note whether the events record attributes of an application's object model. The object type is the object level from step 3, independent of the environment. Switch instance always takes the desktop environment; if no environment attribute is recorded, the environment is unknown.</p>
                     </div>
                 </div>
 
@@ -192,7 +192,7 @@
                             <span class="step-title">Recommend prioritised methods</span>
                             <span class="badge badge-rule">Rule-based</span>
                         </div>
-                        <p class="step-desc">The applicable methods of the pattern are listed in priority order — content-level (DOM), then accessibility-level (UI Automation), then visual recognition and hardware simulation — at most three. On the results page you can select another method for each activity; the export uses your selection.</p>
+                        <p class="step-desc">The methods of the pattern's variant for the environment are listed in priority order — object model-based, then accessibility-based, then surface (visual recognition, input event simulation) — at most three. Desktop object model methods are listed only when the events record an attribute of the application's object model. On the results page you can select another method for each activity; the export uses your selection.</p>
                     </div>
                 </div>
             </div>
@@ -204,30 +204,30 @@
             <p class="section-intro">Three rules insert activities that are not recorded but that a bot must perform, applied in this order to each UI activity. An element is therefore found, then focused, then written to.</p>
             <div class="implicit-grid">
                 <div class="implicit-item">
-                    <h3>Switch context <span class="badge badge-rule">Rule</span></h3>
-                    <p>When a UI activity is recorded in a different application from the last recorded one (e.g. Excel → Edge), a "Switch context from A to B" activity is inserted. A missing application value is no evidence, and a different webpage within the same application is <em>not</em> a switch. Switching always takes place on the desktop.</p>
+                    <h3>Switch instance <span class="badge badge-rule">Rule</span></h3>
+                    <p>When a UI activity is recorded in a different application from the last recorded one (e.g. Excel → Edge), a "Switch instance from A to B" activity is inserted. A missing application value is no evidence, and a different webpage within the same application is <em>not</em> a switch. Switching always takes place on the desktop.</p>
                 </div>
                 <div class="implicit-item">
                     <h3>Find <span class="badge badge-rule">Rule</span></h3>
-                    <p>Every action on a target element requires the bot to locate it first: Read, Observe, Write, Delete, Disable, Activate, Hover and Focus, and Scroll and Refresh when they act on an element rather than a whole page. A Find is inserted unless the preceding activity targets the same element. Open, Switch Context and Find need no Find.</p>
+                    <p>Every action on a target object requires the bot to locate it first: Read, Observe, Write, Delete, Disable, Activate, Hover and Focus, and Scroll, Refresh and Close when they name their target rather than acting on a whole page or application. A Find is inserted unless the preceding activity targets the same object. Open, Switch instance and Find need no Find.</p>
                 </div>
                 <div class="implicit-item">
                     <h3>Focus <span class="badge badge-rule">Rule</span></h3>
-                    <p>Writing into an element, or deleting data within a text field, requires it to be focused for input: a Focus activity is inserted before a Write activity, or a Delete of data within a text field, unless the preceding activity focuses that element. Deleting an element itself, such as a window, needs no Focus.</p>
+                    <p>Writing into an element, or deleting data within a text field, requires it to be focused for input: a Focus activity is inserted before a Write activity, or a Delete of data within a text field, unless the preceding activity focuses that element. Deleting an element itself, such as a row, needs no Focus.</p>
                 </div>
             </div>
         </section>
 
         <!-- Patterns -->
         <section class="card">
-            <h2>RPA UI Interaction Pattern Library (13 patterns)</h2>
-            <p class="section-intro">All UI activities are normalised to the 13 RPA UI Interaction Patterns below. Each pattern has a fixed <strong>Action</strong> and <strong>Object</strong>, one or more supported execution environments, and a category.</p>
+            <h2>RPA UI Interaction Pattern Library (14 patterns)</h2>
+            <p class="section-intro">All UI activities are normalised to the 14 RPA UI Interaction Patterns below. The patterns follow the AOMC framework: each operationalises one <strong>Action</strong>, targets <strong>Objects</strong> at given levels of the UI hierarchy (UI element, UI group, application, system), and has a variant per <strong>Context</strong> (web, desktop, screen environment) listing the applicable <strong>Methods</strong> in order of priority. The actions fall into three categories.</p>
 
             <div class="pattern-category">
                 <div class="category-label cat-extraction">Extraction — read or locate data without modifying the UI</div>
                 <div class="pattern-list">
-                    <span class="pattern-chip chip-extraction">Find Element</span>
-                    <span class="pattern-chip chip-extraction">Read Element</span>
+                    <span class="pattern-chip chip-extraction">Find</span>
+                    <span class="pattern-chip chip-extraction">Read</span>
                     <span class="pattern-chip chip-extraction">Observe</span>
                 </div>
             </div>
@@ -235,9 +235,9 @@
             <div class="pattern-category">
                 <div class="category-label cat-modification">Modification — change or remove UI content</div>
                 <div class="pattern-list">
-                    <span class="pattern-chip chip-modification">Write Element</span>
-                    <span class="pattern-chip chip-modification">Delete Element</span>
-                    <span class="pattern-chip chip-modification">Disable Element</span>
+                    <span class="pattern-chip chip-modification">Write</span>
+                    <span class="pattern-chip chip-modification">Delete</span>
+                    <span class="pattern-chip chip-modification">Disable</span>
                 </div>
             </div>
 
@@ -247,10 +247,11 @@
                     <span class="pattern-chip chip-control">Open</span>
                     <span class="pattern-chip chip-control">Activate</span>
                     <span class="pattern-chip chip-control">Hover</span>
-                    <span class="pattern-chip chip-control">Switch Context</span>
+                    <span class="pattern-chip chip-control">Switch instance</span>
                     <span class="pattern-chip chip-control">Scroll</span>
                     <span class="pattern-chip chip-control">Focus</span>
                     <span class="pattern-chip chip-control">Refresh</span>
+                    <span class="pattern-chip chip-control">Close</span>
                 </div>
             </div>
         </section>
@@ -258,38 +259,38 @@
         <!-- Method computation -->
         <section class="card">
             <h2>Method Computation by Execution Environment</h2>
-            <p class="section-intro">The recommended automation method depends on both the matched pattern and the identified execution environment. The table below summarises the first method recommended in each environment; lower-level methods follow it in the prioritised list (e.g. web: DOM → UI Automation → visual recognition / hardware simulation).</p>
+            <p class="section-intro">The recommended automation method depends on both the matched pattern and the identified execution environment. Methods are classified by interaction type — object model-based, accessibility-based and surface — and by purpose, perception (Extraction patterns) or manipulation (Modification and Control patterns). The table summarises which interaction types each environment exposes, in order of priority.</p>
             <table class="method-table">
                 <thead>
                     <tr>
                         <th>Environment</th>
                         <th>Detection signal</th>
-                        <th>Extraction method</th>
-                        <th>Modification / Control method</th>
+                        <th>Extraction (perception)</th>
+                        <th>Modification / Control (manipulation)</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
                         <td><span class="env-badge env-web">Web</span></td>
                         <td>Attributes describing an HTML element or browser location (identified by the LLM)</td>
-                        <td>HTML DOM parsing</td>
-                        <td>HTML DOM manipulation</td>
+                        <td>Object model parsing (DOM) → Accessibility tree parsing → Visual recognition</td>
+                        <td>Object model manipulation (DOM) → Accessibility tree manipulation → Input event simulation</td>
                     </tr>
                     <tr>
                         <td><span class="env-badge env-desktop">Desktop</span></td>
                         <td>Attributes describing a native application interface or document (identified by the LLM)</td>
-                        <td>UI Automation (UIA) tree parsing</td>
-                        <td>UI Automation (UIA) manipulation</td>
+                        <td>Object model parsing (where the application exposes one) → Accessibility tree parsing → Visual recognition</td>
+                        <td>Object model manipulation (where the application exposes one) → Accessibility tree manipulation → Input event simulation</td>
                     </tr>
                     <tr>
                         <td><span class="env-badge env-screen">Screen</span></td>
                         <td>Attributes holding screen coordinates (identified by the LLM)</td>
                         <td>Visual recognition</td>
-                        <td>Hardware simulation</td>
+                        <td>Input event simulation</td>
                     </tr>
                 </tbody>
             </table>
-            <p style="font-size:0.82rem; color:#9ca3af; margin-top:10px;">Note: Switch Context is Desktop-only. Hover on Web also supports hardware simulation as an alternative.</p>
+            <p style="font-size:0.82rem; color:#9ca3af; margin-top:10px;">Note: Switch instance is desktop-only and has no object model method. Hover has no accessibility-based method: object model manipulation then input event simulation on web, input event simulation on desktop and screen.</p>
         </section>
 
         <!-- Bottom CTA -->

@@ -194,10 +194,10 @@ const ICONS = {
     keyboard: [['rect', { x: 0.7, y: 2.4, width: 10.6, height: 7.2, rx: 1.2 }], ['path', { d: 'M3 5h.01M5.3 5h.01M7.6 5h.01M9 5h.01M3.6 7.4h4.8' }]],
     ban: [['circle', { cx: 6, cy: 6, r: 4.8 }], ['path', { d: 'M2.6 9.4 9.4 2.6' }]],
 };
-const FAMILY_ICON = { 'DOM parsing': 'code', 'DOM manipulation': 'code', 'UIA parsing': 'tree', 'UIA manipulation': 'tree', 'Visual recognition': 'eye', 'Hardware simulation': 'keyboard' };
+const FAMILY_ICON = { 'Object model parsing': 'code', 'Object model manipulation': 'code', 'Accessibility tree parsing': 'tree', 'Accessibility tree manipulation': 'tree', 'Visual recognition': 'eye', 'Input event simulation': 'keyboard' };
 const FAMILY_ORDER = Object.keys(FAMILY_ICON);
-const LEVELS = [{ name: 'Content-level', color: 'teal' }, { name: 'Accessibility-level', color: 'blue' }, { name: 'Visual and input level', color: 'coral' }];
-const RULE_NAME = { find: 'Find', focus: 'Focus', switch: 'Switch context' };
+const LEVELS = [{ name: 'Object model-based', color: 'teal' }, { name: 'Accessibility-based', color: 'blue' }, { name: 'Surface', color: 'coral' }];
+const RULE_NAME = { find: 'Find', focus: 'Focus', switch: 'Switch instance' };
 const CATEGORY = { Extraction: 'teal', Modification: 'purple', Control: 'coral' };
 const ENV = { web: ['Web', 'purple'], desktop: ['Desktop', 'green'], screen: ['Screen', 'coral'], unknown: ['Unknown', 'gray'] };
 const CTX = ['green', 'pink', 'purple', 'teal', 'coral', 'blue', 'amber'];

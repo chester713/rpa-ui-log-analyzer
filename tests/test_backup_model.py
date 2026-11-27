@@ -389,7 +389,7 @@ class _AnalysisLLM:
         if "RPA (Robotic Process Automation) designer" in prompt:  # P4
             groups = prompt.split("\nGROUP ")[1:]
             return json.dumps([
-                {"activity_name": f"Activate button {i} in Excel", "pattern": "Activate",
+                {"activity_name": f"Activate button {i} in Excel", "pattern": "Activate", "object_level": "UI element",
                  "target": f"button {i}", "context": "in Excel",
                  "evidence": ["e"], "confidence": 0.9, "reasoning": "r"}
                 for i, _ in enumerate(groups)

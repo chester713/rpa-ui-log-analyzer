@@ -359,7 +359,7 @@ class _RecordingLLM:
             return json.dumps([
                 {
                     "activity_name": f"Activity {i}",
-                    "pattern": "Activate",
+                    "pattern": "Activate", "object_level": "UI element",
                     "context_switch": {"detected": False},
                     "prerequisite": {"needed": False},
                     "evidence": ["e"],

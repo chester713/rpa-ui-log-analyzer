@@ -48,6 +48,7 @@ class _ScriptedLLM:
                                            "desktop": ["Application", "Workbook", "Worksheet", "Cell range"],
                                            "screen": []},
                 "element_attributes": ["Element ID", "Cell range"],
+                "object_model_attributes": ["Workbook", "Worksheet", "Cell range"],
             })
         if "grouping UI events into UI activities" in prompt:
             events = re.findall(r"^\s+\[(\d+)\] (\S+)", prompt, re.M)
@@ -65,7 +66,7 @@ class _ScriptedLLM:
                 if first == "Get Cell":
                     cell = re.search(r"Cell range: (\S+)", block).group(1)
                     results.append({"activity_name": f"Read cell {cell} in Sheet 1 of challenge.xlsx in Excel",
-                                    "pattern": "Read Element", "target": f"cell {cell}",
+                                    "pattern": "Read", "target": f"cell {cell}",
                                     "context": "in Sheet 1 of challenge.xlsx in Excel"})
                 elif first == "clickTextField":
                     results.append({"activity_name": "Focus First Name field on rpachallenge.com in Edge",
@@ -73,10 +74,11 @@ class _ScriptedLLM:
                                     "context": "on rpachallenge.com in Edge"})
                 else:
                     results.append({"activity_name": "Write First Name field on rpachallenge.com in Edge",
-                                    "pattern": "Write Element", "target": "First Name field",
+                                    "pattern": "Write", "target": "First Name field",
                                     "context": "on rpachallenge.com in Edge"})
             for r in results:
-                r.update({"evidence": ["scripted"], "confidence": 0.9, "reasoning": "scripted"})
+                r.update({"object_level": "UI element", "evidence": ["scripted"], "confidence": 0.9,
+                          "reasoning": "scripted"})
             return json.dumps(results)
         raise AssertionError("unexpected prompt: " + prompt[:80])
 
@@ -145,22 +147,25 @@ def test_implicit_activities_follow_switch_find_focus_and_switch_is_desktop(anal
     seq = [(a["kind"], a["rule"], a["pattern"]) for a in view["activities"][:6]]
 
     assert seq == [
-        ("implicit", "find", "Find Element"),
-        ("recorded", None, "Read Element"),
-        ("implicit", "switch", "Switch Context"),
-        ("implicit", "find", "Find Element"),
+        ("implicit", "find", "Find"),
+        ("recorded", None, "Read"),
+        ("implicit", "switch", "Switch instance"),
+        ("implicit", "find", "Find"),
         ("recorded", None, "Focus"),
-        ("recorded", None, "Write Element"),
+        ("recorded", None, "Write"),
     ]
     switch = view["activities"][2]
     assert switch["environment"] == "desktop"
-    assert switch["object_type"] == "Context"
-    assert switch["name"] == "Switch context from Microsoft Excel to Edge"
+    assert switch["object_type"] == "Application"
+    assert switch["name"] == "Switch instance from Microsoft Excel to Edge"
     find = view["activities"][3]
     assert find["name"] == "Find First Name field on rpachallenge.com in Edge"
-    assert find["environment"] == "web" and find["object_type"] == "HTML element"
+    assert find["environment"] == "web" and find["object_type"] == "UI element"
     write = view["activities"][5]
-    assert write["methods"] == ["DOM manipulation", "UI Automation manipulation", "Hardware simulation"]
+    assert write["methods"] == ["Object model manipulation", "Accessibility tree manipulation", "Input event simulation"]
+    read = view["activities"][1]
+    assert read["object_model_evidence"] == {"Workbook": "challenge.xlsx", "Worksheet": "Sheet 1", "Cell range": "A2"}
+    assert read["methods"] == ["Object model parsing", "Accessibility tree parsing", "Visual recognition"]
     assert write["confidence"] == 0.9 and find["confidence"] is None
 
 
@@ -202,7 +207,7 @@ def test_workspace_states_what_the_llm_decided_in_each_of_its_steps(analysis) ->
     assert list(attributes) == ["Event", "Application", "Workbook", "Worksheet", "Cell range", "Element ID", "URL"]
     assert attributes["Event"]["roles"] == ["Activity name (P1)"]
     assert attributes["Element ID"]["roles"] == ["Target element", "Web indicator"]
-    assert attributes["Cell range"]["roles"] == ["Target element", "Desktop indicator"]
+    assert attributes["Cell range"]["roles"] == ["Target element", "Object model", "Desktop indicator"]
     assert attributes["Application"]["examples"] == ["Microsoft Excel", "Edge"]
 
     # Step 2 (P3): what the LLM did with each segment. Every Excel segment is kept; every Edge
@@ -216,8 +221,8 @@ def test_workspace_states_what_the_llm_decided_in_each_of_its_steps(analysis) ->
 
     # Step 3 (P4): the pattern chosen for every UI activity, with the LLM's own reasoning and evidence.
     assert view["normalisation"] == {"activities": 90, "matched": 90, "not_covered": 0}
-    write = next(a for a in view["activities"] if a["pattern"] == "Write Element")
-    assert (write["reasoning"], write["evidence"]) == ("scripted", ["scripted"])
+    write = next(a for a in view["activities"] if a["pattern"] == "Write")
+    assert (write["reasoning"], write["evidence"], write["object_level"]) == ("scripted", ["scripted"], "UI element")
     assert "Decisions made by the LLM: attribute roles" in html
     assert "The LLM\\'s decision for the selected UI activity" in html
 
@@ -258,9 +263,11 @@ def test_workspace_states_what_the_rules_and_the_lookup_decided_and_why(analysis
     assert read["environment"] == "desktop" and read["environment_evidence"]["web"]["recorded"] == {}
     assert view["environments"] == {"web": 90, "desktop": 119, "screen": 0, "unknown": 0}
 
-    # Step 7: every variant of the pattern and whether it applies.
+    # Step 7: every method of the pattern and whether it applies. Excel records object model attributes,
+    # so the desktop Read starts with object model parsing.
     assert [(v["rank"]) for v in write["method_variants"]] == [1, 2, 3]
-    assert [v["rank"] for v in read["method_variants"]] == [None, 1, 2]  # desktop: no content-level method
+    assert [v["rank"] for v in read["method_variants"]] == [1, 2, 3]
+    assert read["object_model"] is True
     assert view["recommendation"] == {"activities": 209, "with_method": 209, "not_covered": 0,
                                       "unknown_environment": 0, "no_variant": 0}
     assert "Decisions made by the rules: implicit activities" in html

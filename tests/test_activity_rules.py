@@ -2,7 +2,7 @@
 
 * The refinement LLM returns runs of consecutive event numbers, so a context segment
   can be divided (focusing a field vs writing into it) as well as combined.
-* Implicit activities follow fixed rules, applied in the order Switch context ->
+* Implicit activities follow fixed rules, applied in the order Switch instance ->
   Find -> Focus: an element is found, then focused, then written to.
 * Object types follow the execution environment; a pattern may be "not covered".
 """
@@ -17,7 +17,7 @@ from src.inference.event_grouper import EventGroup, EventGrouper, LLMGroupRefine
 from src.matching import PATTERNS
 from src.models.activity import Activity
 from src.models.event import Event
-from src.models.pattern import explain_missing_method, object_type_for
+from src.models.pattern import explain_missing_method
 from src.parser.csv_loader import CSVLoader
 from src.pipeline.data_pipeline import DataPipeline
 
@@ -96,35 +96,35 @@ def test_find_then_focus_then_write_with_one_find() -> None:
     groups = [EventGroup(events=[Event("click", {"app": "Edge"}, 0)]),
               EventGroup(events=[Event("paste", {"app": "Edge"}, 1)])]
     mains = [_main(0, "Focus", "First Name field", "id=lPupZ"),
-             _main(1, "Write Element", "First Name field", "id=lPupZ")]
+             _main(1, "Write", "First Name field", "id=lPupZ")]
 
     assert _sequence(groups, mains) == [
-        ("prerequisite", "Find Element"),
+        ("prerequisite", "Find"),
         ("main", "Focus"),
-        ("main", "Write Element"),
+        ("main", "Write"),
     ]
 
 
 def test_write_without_a_recorded_focus_gets_find_and_focus() -> None:
     groups = [EventGroup(events=[Event("paste", {"app": "Edge"}, 0)])]
-    mains = [_main(0, "Write Element", "Last Name field", "id=abc")]
+    mains = [_main(0, "Write", "Last Name field", "id=abc")]
 
     assert _sequence(groups, mains) == [
-        ("prerequisite", "Find Element"),
+        ("prerequisite", "Find"),
         ("prerequisite", "Focus"),
-        ("main", "Write Element"),
+        ("main", "Write"),
     ]
 
 
 def test_switch_comes_first_and_page_level_actions_need_no_find() -> None:
     groups = [EventGroup(events=[Event("getCell", {"app": "Excel"}, 0)]),
               EventGroup(events=[Event("openUrl", {"app": "Edge"}, 1)])]
-    mains = [_main(0, "Read Element", "cell A2", "cell=A2"), _main(1, "Open", None, None)]
+    mains = [_main(0, "Read", "cell A2", "cell=A2"), _main(1, "Open", None, None)]
 
     assert _sequence(groups, mains) == [
-        ("prerequisite", "Find Element"),
-        ("main", "Read Element"),
-        ("context_switch", "Switch Context"),
+        ("prerequisite", "Find"),
+        ("main", "Read"),
+        ("context_switch", "Switch instance"),
         ("main", "Open"),
     ]
 
@@ -143,7 +143,7 @@ def test_switch_names_both_applications() -> None:
               EventGroup(events=[Event("b", {"app": "Edge"}, 1)])]
     activities = add_implicit_activities(groups, [_main(0, "Open"), _main(1, "Open")], ["app"])
 
-    assert activities[1].name == "Switch context from Excel to Edge"
+    assert activities[1].name == "Switch instance from Excel to Edge"
 
 
 def test_inferrer_identifies_targets_from_element_columns() -> None:
@@ -175,6 +175,7 @@ class _FillFormLLM:
                 "group_columns": ["Application", "Workbook", "URL"],
                 "environment_columns": {"web": ["URL", "Element ID"], "desktop": ["Workbook", "Cell range"], "screen": []},
                 "element_columns": ["Element ID", "Cell range"],
+                "object_model_attributes": ["Workbook", "Cell range"],
             })
         if "grouping UI events into UI activities" in prompt:
             m = int(re.search(r"holding (\d+) events", prompt).group(1))
@@ -182,12 +183,13 @@ class _FillFormLLM:
             return json.dumps([[0], [1], [2, 3]])
         if "RPA (Robotic Process Automation) designer" in prompt:
             return json.dumps([
-                {"activity_name": "Read cell A2", "pattern": "Read Element", "target": "cell A2",
-                 "evidence": [], "confidence": 0.9, "reasoning": ""},
-                {"activity_name": "Focus First Name field", "pattern": "Focus", "target": "First Name field",
-                 "evidence": [], "confidence": 0.9, "reasoning": ""},
-                {"activity_name": "Write value into First Name field", "pattern": "Write Element",
+                {"activity_name": "Read cell A2", "pattern": "Read", "object_level": "UI element",
+                 "target": "cell A2", "evidence": [], "confidence": 0.9, "reasoning": ""},
+                {"activity_name": "Focus First Name field", "pattern": "Focus", "object_level": "UI element",
                  "target": "First Name field", "evidence": [], "confidence": 0.9, "reasoning": ""},
+                {"activity_name": "Write value into First Name field", "pattern": "Write",
+                 "object_level": "ui element", "target": "First Name field", "evidence": [],
+                 "confidence": 0.9, "reasoning": ""},
             ])
         raise AssertionError("unexpected prompt")
 
@@ -199,13 +201,15 @@ def test_fill_form_snippet_yields_find_focus_write(tmp_path) -> None:
     result = DataPipeline(str(path), llm_client=_FillFormLLM()).run()
     rows = [(r.pattern.name if r.pattern else None, r.activity_object, r.method) for r in result.recommendations]
 
+    # Excel records object model attributes (workbook, cell range), so the desktop Read starts with the
+    # object model; the web activities use the page's DOM; switching has no object model method.
     assert rows == [
-        ("Find Element", "UI element", "UIA Tree Parsing"),
-        ("Read Element", "UI element", "UI Automation tree parsing"),
-        ("Switch Context", "Context", "UI Automation manipulation"),
-        ("Find Element", "HTML element", "DOM parsing"),
-        ("Focus", "HTML element", "HTML DOM manipulation"),
-        ("Write Element", "HTML element", "DOM manipulation"),
+        ("Find", "UI element", "Object model parsing"),
+        ("Read", "UI element", "Object model parsing"),
+        ("Switch instance", "Application", "Accessibility tree manipulation"),
+        ("Find", "UI element", "Object model parsing"),
+        ("Focus", "UI element", "Object model manipulation"),
+        ("Write", "UI element", "Object model manipulation"),
     ]
 
 
@@ -229,13 +233,70 @@ def test_loader_keeps_only_real_element_columns(tmp_path) -> None:
     assert loader.detected_element_columns == ["element_id"]
 
 
-def test_object_type_follows_the_environment_but_switch_context_acts_on_a_context() -> None:
-    write = _by_name("Write Element")
+def test_implicit_activities_take_their_object_level_from_the_rule() -> None:
+    groups = [EventGroup(events=[Event("getCell", {"app": "Excel"}, 0)]),
+              EventGroup(events=[Event("paste", {"app": "Edge"}, 1)])]
+    mains = [_main(0, "Read", "cell A2", "cell=A2"), _main(1, "Write", "First Name field", "id=x")]
+    mains[0].object_level = "UI element"
+    mains[1].object_level = "UI element"
 
-    assert object_type_for(write, "web") == "HTML element"
-    assert object_type_for(write, "desktop") == "UI element"
-    assert object_type_for(write, "screen") == "visual element"
-    assert object_type_for(_by_name("Switch Context"), "desktop") == "Context"
+    levels = [(a.pattern_name, a.object_level) for a in add_implicit_activities(groups, mains, ["app"])]
+
+    assert levels == [("Find", "UI element"), ("Read", "UI element"), ("Switch instance", "Application"),
+                      ("Find", "UI element"), ("Focus", "UI element"), ("Write", "UI element")]
+
+
+def test_close_is_found_first_when_it_names_its_target() -> None:
+    groups = [EventGroup(events=[Event("closeWindow", {"app": "Excel"}, 0)]),
+              EventGroup(events=[Event("quit", {"app": "Excel"}, 1)])]
+    mains = [_main(0, "Close", "challenge.xlsx window", "challenge.xlsx window"), _main(1, "Close")]
+
+    assert _sequence(groups, mains) == [("prerequisite", "Find"), ("main", "Close"), ("main", "Close")]
+
+
+def _answer(**fields):
+    return {"activity_name": "Close challenge.xlsx in Excel", "pattern": "Close", "object_level": "UI group",
+            "target": "challenge.xlsx window", "context": "in Excel", "evidence": [], "confidence": 0.9,
+            "reasoning": "", **fields}
+
+
+def _infer(answer):
+    activities = ActivityInferrer(_Answers(answer), patterns=PATTERNS).infer_activities(
+        [[Event("closeWorkbook", {"app": "Excel"}, 0)]])
+    return [a for a in activities if not a.is_implicit]
+
+
+def test_a_close_event_is_matched_to_the_close_pattern_with_its_object_level() -> None:
+    (main,) = _infer(_answer(object_level=" ui GROUP "))
+
+    assert (main.pattern_name, main.object_level) == ("Close", "UI group")
+
+
+@pytest.mark.parametrize("level, message", [
+    (None, "did not return the object level"),
+    ("Widget", "not one of UI element, UI group, Application, System"),
+    ("UI element", "Close targets UI group, Application"),
+])
+def test_an_unusable_object_level_stops_the_analysis(level, message) -> None:
+    from src.llm.client import LLMError
+
+    with pytest.raises(LLMError, match=message):
+        _infer(_answer(object_level=level))
+
+
+def test_an_uncovered_activity_may_have_no_object_level() -> None:
+    (main,) = _infer(_answer(pattern=None, object_level=None))
+
+    assert (main.pattern_name, main.object_level) == (None, None)
+
+
+def test_naming_prompt_lists_the_object_levels_and_each_patterns_objects() -> None:
+    prompt = ActivityInferrer(None, patterns=PATTERNS)._build_batch_prompt(
+        [(0, EventGroup(events=[Event("closeWindow", {}, 0)]), None)])
+
+    assert '"object_level"' in prompt
+    assert "- UI group: an explicit design element" in prompt
+    assert "- Close [Action: Close; Objects: UI group, Application]: The Close pattern enables a bot to terminate" in prompt
 
 
 def test_uncovered_action_is_reported_as_not_covered() -> None:
@@ -319,7 +380,7 @@ def test_find_precedes_scroll_and_refresh_only_when_they_act_on_an_element() -> 
 
     assert _sequence(groups, mains) == [
         ("main", "Scroll"),
-        ("prerequisite", "Find Element"),
+        ("prerequisite", "Find"),
         ("main", "Scroll"),
         ("main", "Open"),
     ]
@@ -327,7 +388,7 @@ def test_find_precedes_scroll_and_refresh_only_when_they_act_on_an_element() -> 
 
 def test_implicit_activities_are_named_by_action_object_and_context() -> None:
     groups = [EventGroup(events=[Event("paste", {"app": "Edge"}, 0)])]
-    main = _main(0, "Write Element", "First Name field", "id=lPupZ")
+    main = _main(0, "Write", "First Name field", "id=lPupZ")
     main.context = "on rpachallenge.com in Edge"
 
     names = [a.name for a in add_implicit_activities(groups, [main], ["app"])]
@@ -359,7 +420,7 @@ def test_naming_prompt_tells_the_model_that_delete_keys_are_a_delete_not_a_write
     prompt = ActivityInferrer(None)._build_batch_prompt(
         [(0, EventGroup(events=[Event("pressBackspace", {}, 0)]), None)])
 
-    assert "keys that delete text delete it, so it is Delete Element, not Write Element" in prompt
+    assert "keys that delete text delete it, so it is Delete, not Write" in prompt
     assert "even when the change of the field is recorded afterwards" in prompt
 
 
@@ -381,8 +442,8 @@ class _Answers:
 
 
 def _delete_answer(**extra):
-    return {"activity_name": "Delete text in First Name field on rpachallenge.com in Edge", "pattern": "Delete Element",
-            "target": "First Name field", "context": "on rpachallenge.com in Edge", "evidence": [],
+    return {"activity_name": "Delete text in First Name field on rpachallenge.com in Edge", "pattern": "Delete",
+            "object_level": "UI element", "target": "First Name field", "context": "on rpachallenge.com in Edge", "evidence": [],
             "confidence": 0.9, "reasoning": "", **extra}
 
 
@@ -408,6 +469,6 @@ def test_a_delete_without_a_usable_answer_stops_the_analysis(extra) -> None:
 
 
 def test_the_answer_is_ignored_for_every_other_pattern() -> None:
-    (main,) = _infer_delete({**_delete_answer(deletes="content"), "pattern": "Write Element"})
+    (main,) = _infer_delete({**_delete_answer(deletes="content"), "pattern": "Write"})
 
     assert main.deletes is None
