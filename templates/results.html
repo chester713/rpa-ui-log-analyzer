@@ -22,6 +22,9 @@
         th, td { padding: 6px 9px; border-bottom: 1px solid #eee; text-align: left; vertical-align: top; }
         th { background: #f8f9fa; position: sticky; top: 0; white-space: nowrap; z-index: 1; }
         #logTable td { white-space: nowrap; }
+        /* Long unbroken words (e.g. a browser extension id) may wrap, so the method column stays in view. */
+        #activitiesTable td { overflow-wrap: anywhere; }
+        #activitiesTable th { white-space: normal; }
         tbody tr { cursor: pointer; }
         tbody tr:hover { background: #f0f7ff; }
         tr.row-related { background: #eff6ff; }

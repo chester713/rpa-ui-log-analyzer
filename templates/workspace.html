@@ -64,6 +64,8 @@
         .data-tbl td.wrap { white-space: normal; min-width: 180px; }
         .data-tbl td.nowrap, .data-tbl th { white-space: nowrap; }
         .data-tbl td.break { overflow-wrap: anywhere; }
+        /* Step 3 has three text columns: narrower ones (and breaking long words) keep it inside the pane. */
+        .data-tbl.compact td.wrap { min-width: 90px; overflow-wrap: anywhere; }
         .data-tbl th { background: #f8f9fa; font-weight: 600; color: #374151; position: sticky; top: 0; z-index: 1; }
         .data-tbl tbody tr { cursor: pointer; }
         .data-tbl tbody tr:hover { background: #f0f7ff; }
@@ -353,7 +355,7 @@ const RENDER = {
         return `<div style="margin-bottom:12px">${pane('The LLM\'s decision for the selected UI activity', 'Its reasoning and evidence, as returned by prompt P4. Click a UI activity below to see another.', `<div data-detail="normalise">${decisionHtml(recorded()[0])}</div>`, 'llm')}</div>
         <div class="cols cols-12">
             ${pane('Higher-level UI activities (step 2)', 'The input of this step.', uiActivitiesTable())}
-            ${pane('Decisions made by the LLM: normalised UI activities', summary, table(['UI activity', 'Name', 'Action', 'Object', 'Object level', 'Context', 'LLM confidence'], body), 'llm')}
+            ${pane('Decisions made by the LLM: normalised UI activities', summary, table(['UI activity', 'Name', 'Action', 'Object', 'Object level', 'Context', 'LLM confidence'], body, 'compact'), 'llm')}
         </div>`;
     },
     implicit() {

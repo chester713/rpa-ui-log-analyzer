@@ -144,9 +144,9 @@ const NS = 'http://www.w3.org/2000/svg';
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
 // ── the look of a box ────────────────────────────────────────────────────────
-const BOX_W = 168, PAD_X = 10, GAP_X = 30, GAP_Y = 38, MARGIN = 24, LINE = 15, MAX_LINES = 4;
+const BOX_W = 186, PAD_X = 10, GAP_X = 30, GAP_Y = 38, MARGIN = 24, LINE = 15, MAX_LINES = 4;
 const boxHeight = (lines) => 75 + LINE * lines;   // the name, then room for a caption or a badge with its rank
-const NAME_FONT = '500 12px ' + FONT, BADGE_FONT = '500 11px ' + FONT, LEGEND_FONT = '12px ' + FONT, LEGEND_BOLD = '600 12px ' + FONT;
+const NAME_FONT = '500 12px ' + FONT, BADGE_FONT = '500 10px ' + FONT, LEGEND_FONT = '12px ' + FONT, LEGEND_BOLD = '600 12px ' + FONT;
 const FIGURE_WIDTH = 1240;
 
 // fill, outline and text of each colour: the lightest tint, and its two darkest stops
@@ -162,7 +162,7 @@ const GRAPH_CSS = `
 .act .n { font: 600 11px ${FONT}; }
 .act .t { font: 500 12px ${FONT}; }
 .act .c, .act .s { font: 400 11px ${FONT}; }
-.act .bt { font: 500 11px ${FONT}; }
+.act .bt { font: 500 10px ${FONT}; }
 .act .ic { fill: none; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .act.none .box { stroke-dasharray: 5 3; }
 .act.none .badge { fill: none; stroke: #5F5E5A; stroke-dasharray: 3 2; }
@@ -183,7 +183,8 @@ const GRAPH_CSS = `
 .c-${k} .c, .c-${k} .s { fill: ${RAMP[k][1]}; }
 .c-${k} .badge { fill: ${RAMP[k][1]}; }
 .c-${k} .bt { fill: ${RAMP[k][0]}; }
-.c-${k} .ic { stroke: ${RAMP[k][0]}; }`).join('');
+.c-${k} .ic { stroke: ${RAMP[k][0]}; }
+.c-${k} .subic .ic { stroke: ${RAMP[k][1]}; }`).join('');
 
 // The icons of the method families, drawn on a 12 by 12 square.
 const ICONS = {
@@ -433,22 +434,22 @@ function drawGraph(root, layout, interactive) {
     return layout.boxes.map((b, i) => drawBox(boxes, b, i, interactive));
 }
 
-// What stands under the name: a caption, or on the method layer a badge with the method and its rank.
+// What stands under the name: a caption, or on the method layer a badge with the method, and below it the
+// method's icon and its rank. The badge holds only the name, so even the longest method name fits on one line.
 function drawBadge(cap, a) {
     const m = chosen(a);
     const label = m ? m.family : 'no method';
     const icon = m ? FAMILY_ICON[m.family] || null : 'ban';
     const room = BOX_W - 2 * PAD_X;
     let text = label;
-    while (text.length > 3 && 8 + 12 + 5 + textW(text, BADGE_FONT) + 8 > room) text = text.slice(0, -2);
+    while (text.length > 3 && 7 + textW(text, BADGE_FONT) + 7 > room) text = text.slice(0, -2);
     if (text !== label) text += '…';
-    const lead = icon ? 25 : 8;
-    S('rect', { class: 'badge', x: 0, y: 0, width: Math.min(room, lead + textW(text, BADGE_FONT) + 8), height: 20, rx: 5 }, cap);
-    if (icon) iconShapes(S('g', { transform: 'translate(8 4)' }, cap), icon);
-    S('text', { class: 'bt', x: lead, y: 14 }, cap, text);
+    S('rect', { class: 'badge', x: 0, y: 0, width: Math.min(room, 7 + textW(text, BADGE_FONT) + 7), height: 20, rx: 5 }, cap);
+    S('text', { class: 'bt', x: 7, y: 14 }, cap, text);
+    if (icon) iconShapes(S('g', { transform: 'translate(0 24) scale(0.85)', class: 'subic' }, cap), icon);
     const sub = !m ? (a.pattern ? 'see the details' : 'not covered')
         : a.now === 0 ? '1st of ' + a.methods.length : 'chosen: ' + (a.now + 1) + ' of ' + a.methods.length;
-    S('text', { class: 's', x: 0, y: 33 }, cap, sub);
+    S('text', { class: 's', x: icon ? 14 : 0, y: 33 }, cap, sub);
 }
 function paintNode(node, layer) {
     const a = node.a;
