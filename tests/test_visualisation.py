@@ -399,7 +399,7 @@ def test_the_page_puts_log_text_on_the_graph_as_text_only() -> None:
 def test_the_page_has_the_five_layers_and_the_downloads() -> None:
     template = _page()
 
-    for label in ("Origin", "Pattern", "Context", "Environment", "Method"):
+    for label in ("Origin", "Pattern", "Application", "Environment", "Method"):
         assert f"label: '{label}'" in template
     assert 'id="svgBtn"' in template and 'id="pngBtn"' in template
 

@@ -329,13 +329,13 @@ const LAYERS = [
         ] }],
     },
     {
-        id: 'context', label: 'Context',
+        id: 'application', label: 'Application',
         key: (a) => (a.origin === 'switch' ? 'switch' : a.software || 'none'),
         color: (a) => (a.origin === 'switch' ? 'gray' : a.software ? ctxColor(a.software) : 'gray'),
         caption: (a) => (a.origin === 'switch' ? [a.switch.from, a.switch.to].filter(Boolean).join(' → ') : a.software || '—'),
         groups: () => [{ items: [
             ...model.software_names.map((n) => ({ key: n, label: n, color: ctxColor(n) })),
-            { key: 'switch', label: 'Context switch', color: 'gray' },
+            { key: 'switch', label: 'Switch instance', color: 'gray' },
             { key: 'none', label: 'No application recorded', color: 'gray' },
         ] }],
         note: () => (model.roles.from_names ? 'The application is read from the column names, because a file does not say which attributes the LLM identified.' : ''),
@@ -556,7 +556,7 @@ function renderSheet(a) {
     box.textContent = '';
     box.scrollTop = 0;
     if (!a) {
-        box.append(H('p', { class: 'hint' }, 'Select an activity to see where it came from, its pattern, its context and its environment, and the methods recommended for it. The layers above colour the same boxes by each of these.'));
+        box.append(H('p', { class: 'hint' }, 'Select an activity to see where it came from, its pattern, its application and its environment, and the methods recommended for it. The layers above colour the same boxes by each of these.'));
         return;
     }
     box.append(
