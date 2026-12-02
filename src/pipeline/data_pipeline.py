@@ -49,7 +49,7 @@ class PipelineResult:
 
     def summary(self) -> str:
         """Generate human-readable summary."""
-        lines = ["=== RPA UI Log Analyzer Results ==="]
+        lines = ["=== RPA UI Interaction Design Discovery Results ==="]
         model = self.statistics.get("llm_model")
         if model:
             note = " (backup model; the main model was unavailable)" if self.statistics.get("llm_backup_used") else ""
@@ -226,7 +226,7 @@ class DataPipeline:
 
             # Switching between applications, windows or browser tabs is an operation of
             # the desktop, so a Switch instance activity always takes the desktop
-            # environment (step 6 of the approach).
+            # environment (step 5 of the approach).
             is_context_switch = activity.activity_type == "context_switch"
             if is_context_switch:
                 context, deciding, evidence, om_recorded = "desktop", {}, None, {}

@@ -1,3 +1,3 @@
-"""RPA UI Log Analyzer - Core package."""
+"""RPA UI Interaction Design Discovery - Core package."""
 
 __version__ = "0.1.0"

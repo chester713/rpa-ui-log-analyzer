@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Welcome - RPA UI Log Analyzer</title>
+    <title>Welcome - RPA UI Interaction Design Discovery</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fb; min-height: 100vh; }
@@ -94,8 +94,8 @@
 
         <!-- Hero -->
         <section class="card">
-            <h1>Welcome to RPA UI Log Analyzer</h1>
-            <p class="subtitle">This prototype applies RPA UI interaction patterns to help automation designers move beyond replaying recorded clicks and keystrokes. Upload a UI log (CSV) and it identifies the UI activities a bot has to perform, matches each to a pattern, and recommends a prioritised list of automation methods for its execution environment. The analysis runs step by step, following the seven steps of the pattern-guided automation method recommendation approach, and shows the sequence of UI activities as a directly-follows graph.</p>
+            <h1>Welcome to RPA UI Interaction Design Discovery</h1>
+            <p class="subtitle">This prototype applies RPA UI interaction patterns to help automation designers move beyond replaying recorded clicks and keystrokes. Upload a UI log (CSV) and it identifies the UI activities a bot has to perform, matches each to a pattern, and recommends a prioritised list of automation methods for its execution environment. The analysis runs step by step, following the seven steps of pattern-guided discovery of RPA UI interaction design, and shows the sequence of UI activities as a directly-follows graph.</p>
             <div class="actions">
                 <a class="btn btn-primary" href="/upload">Continue to Upload</a>
                 <a class="btn btn-secondary" href="/history">View Analysis History</a>
@@ -104,7 +104,7 @@
 
         <!-- Pipeline -->
         <section class="card">
-            <h2>Stage 1: UI activity identification</h2>
+            <h2>Stage 1: Identify design requirements</h2>
             <p class="section-intro">Steps marked <span class="badge badge-llm">LLM</span> send data from the log to a language model, which takes the place of a subject-matter expert; <span class="badge badge-rule">Rule-based</span> steps apply fixed rules; <span class="badge badge-lookup">Lookup</span> steps make no model call. There is no fallback: if the model is unavailable or returns an invalid answer, the analysis stops with an error rather than producing degraded results.</p>
             <div class="steps">
                 <div class="step">
@@ -154,33 +154,33 @@
                         <p class="step-desc">UI activities a bot must perform but the log does not record are inserted by three rules, in this order: Switch instance, Find, Focus (see below).</p>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <section class="card">
-            <h2>Stage 2: Method recommendation</h2>
-            <div class="steps">
                 <div class="step">
                     <div class="step-connector"></div>
                     <div class="step-num">5</div>
-                    <div class="step-body">
-                        <div class="step-header">
-                            <span class="step-title">Match patterns</span>
-                            <span class="badge badge-lookup">Lookup</span>
-                        </div>
-                        <p class="step-desc">Each UI activity matches the pattern of its normalised action; implicit activities match the pattern they were inserted for. No model call is made.</p>
-                    </div>
-                </div>
-
-                <div class="step">
-                    <div class="step-connector"></div>
-                    <div class="step-num">6</div>
                     <div class="step-body">
                         <div class="step-header">
                             <span class="step-title">Determine environment and object type</span>
                             <span class="badge badge-rule">Rule-based</span>
                         </div>
                         <p class="step-desc">The execution environment (the context) is the richest one indicated by the attributes recorded for the UI activity's events: web, then desktop, then screen. In a desktop environment, the rules also note whether the events record attributes of an application's object model. The object type is the object level from step 3, independent of the environment. Switch instance always takes the desktop environment; if no environment attribute is recorded, the environment is unknown.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Stage 2: Recommend solution</h2>
+            <div class="steps">
+                <div class="step">
+                    <div class="step-connector"></div>
+                    <div class="step-num">6</div>
+                    <div class="step-body">
+                        <div class="step-header">
+                            <span class="step-title">Match patterns</span>
+                            <span class="badge badge-lookup">Lookup</span>
+                        </div>
+                        <p class="step-desc">Each UI activity matches the pattern of its normalised action; implicit activities match the pattern they were inserted for. No model call is made.</p>
                     </div>
                 </div>
 

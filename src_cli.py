@@ -1,4 +1,4 @@
-"""CLI entry point for RPA UI Log Analyzer."""
+"""CLI entry point for RPA UI Interaction Design Discovery."""
 
 import argparse
 import json
@@ -11,7 +11,7 @@ from src.llm.client import LLMError, get_llm_client
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        description="RPA UI Log Analyzer - Activity Inference from UI Logs",
+        description="RPA UI Interaction Design Discovery - pattern-guided RPA UI interaction design from UI logs",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:

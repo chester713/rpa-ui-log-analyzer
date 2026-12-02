@@ -121,11 +121,15 @@ def test_workspace_shows_the_seven_steps_in_order(analysis) -> None:
     html = client.get(f"/workspace/{history_id}").get_data(as_text=True)
 
     keys = re.findall(r'<section class="stage-card" data-stage="(\w+)"', html)
-    assert keys == ["segment", "abstract", "normalise", "implicit", "match", "environment", "methods"]
+    assert keys == ["segment", "abstract", "normalise", "implicit", "environment", "match", "methods"]
     titles = re.findall(r'<h2 class="stage-title">(Step \d: [^<]+)</h2>', html)
     assert titles[0] == "Step 1: Segment events by context"
+    assert titles[4] == "Step 5: Determine environment and object type"  # the Context belongs to Stage 1
+    assert titles[5] == "Step 6: Match patterns"
     assert titles[6] == "Step 7: Recommend prioritised methods"
-    assert "Stage 1: UI activity identification" in html and "Stage 2: Method recommendation" in html
+    stage_of = {s["key"]: s["stage"] for s in progressive.STAGES}
+    assert [k for k in keys if stage_of[k] == 1] == ["segment", "abstract", "normalise", "implicit", "environment"]
+    assert "Stage 1: Identify design requirements" in html and "Stage 2: Recommend solution" in html
     assert "infer" not in html.lower()
 
 
@@ -251,11 +255,11 @@ def test_workspace_states_what_the_rules_and_the_lookup_decided_and_why(analysis
     assert write["rule_checks"][1]["reason"].endswith("already targets it, so it is not located again.")
     assert view["implicit_rules"] == {"checked": 90, "switch": 59, "find": 60, "focus": 0}
 
-    # Step 5: where each pattern comes from.
+    # Step 6: where each pattern comes from.
     assert (read["match_source"], focus["match_source"]) == ("llm", "llm")
     assert view["matching"] == {"activities": 209, "by_llm": 90, "by_rule": 119, "not_covered": 0}
 
-    # Step 6: what the events record for each environment, and the one that decided.
+    # Step 5: what the events record for each environment, and the one that decided.
     assert focus["environment"] == "web"
     assert focus["environment_evidence"]["web"]["recorded"] == {"URL": "https://rpachallenge.com/", "Element ID": "lPupZ"}
     assert focus["environment_evidence"]["desktop"]["recorded"] == {"Application": "Edge"}

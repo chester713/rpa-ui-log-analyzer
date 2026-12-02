@@ -31,7 +31,7 @@ class RecommendationFormatter:
             Summary string
         """
         lines = [
-            "=== RPA UI Log Analyzer - Method Recommendations ===",
+            "=== RPA UI Interaction Design Discovery - Method Recommendations ===",
             f"Total recommendations: {len(recommendations)}",
             "",
         ]

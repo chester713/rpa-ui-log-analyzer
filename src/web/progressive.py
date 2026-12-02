@@ -2,14 +2,14 @@
 
 The workspace shows the steps of the approach in their order (Section 4 of the paper):
 
-  Stage 1 — UI activity identification
+  Stage 1 — Identify design requirements: each UI activity and its Action, Object and Context
     1  Segment events by context          rules (attribute roles identified by the LLM at load: P1, P2)
     2  Abstract higher-level UI activities LLM in place of the SME (prompt P3)
-    3  Normalise UI activities            LLM in place of the SME (prompt P4)
+    3  Normalise UI activities            LLM in place of the SME (prompt P4): action and object level
     4  Add implicit activities            rules
-  Stage 2 — Method recommendation
-    5  Match patterns                     lookup (P4 returned the pattern with the action)
-    6  Determine environment, object type rules
+    5  Determine environment, object type rules: the context
+  Stage 2 — Recommend solution: the pattern and its prioritised methods
+    6  Match patterns                     lookup (P4 returned the pattern with the action)
     7  Recommend prioritised methods      rules
 
 Steps 1 and 2 run when the analysis starts. Step 3 is the second LLM call and runs when
@@ -48,12 +48,12 @@ STAGES = [
     {"key": "abstract", "step": 2, "stage": 1, "title": "Abstract higher-level UI activities"},
     {"key": "normalise", "step": 3, "stage": 1, "title": "Normalise UI activities"},
     {"key": "implicit", "step": 4, "stage": 1, "title": "Add implicit activities"},
-    {"key": "match", "step": 5, "stage": 2, "title": "Match patterns"},
-    {"key": "environment", "step": 6, "stage": 2, "title": "Determine environment and object type"},
+    {"key": "environment", "step": 5, "stage": 1, "title": "Determine environment and object type"},
+    {"key": "match", "step": 6, "stage": 2, "title": "Match patterns"},
     {"key": "methods", "step": 7, "stage": 2, "title": "Recommend prioritised methods"},
 ]
 STAGE_KEYS = tuple(s["key"] for s in STAGES)
-STAGE_GROUPS = {1: "UI activity identification", 2: "Method recommendation"}
+STAGE_GROUPS = {1: "Identify design requirements", 2: "Recommend solution"}
 
 # What each step does and why, shown under the step. (title, explanation) pairs.
 STAGE_LOGIC: Dict[str, List[List[str]]] = {
@@ -97,7 +97,7 @@ STAGE_LOGIC: Dict[str, List[List[str]]] = {
          "words of the log: a click on a button activates it, a click on a text field focuses it, closing a "
          "window or workbook closes it."],
         ["Action from the pattern", "The LLM returns the pattern of the UI activity. No two patterns share an "
-         "action, so the pattern determines the normalised action; normalisation and pattern matching (step 5) "
+         "action, so the pattern determines the normalised action; normalisation and pattern matching (step 6) "
          "are one judgement here."],
         ["Name: action + object + context", "Each UI activity is named by its action, its target object and the "
          "context the object resides in, e.g. 'Write First Name field on rpachallenge.com in Edge'. Input "
@@ -135,9 +135,9 @@ STAGE_LOGIC: Dict[str, List[List[str]]] = {
     "match": [
         ["One pattern per action", "Every UI activity matches the pattern whose action is its normalised action; "
          "implicit activities match the pattern they were inserted for. No model call is made in this step."],
-        ["Environment checked later", "Whether the pattern can be carried out in the activity's execution "
-         "environment is decided in step 7, so an activity keeps its pattern even when the pattern has no "
-         "variant for its environment."],
+        ["Environment checked later", "The execution environment was determined in step 5; whether the pattern "
+         "can be carried out there is decided in step 7, so an activity keeps its pattern even when the pattern "
+         "has no variant for its environment."],
     ],
     "environment": [
         ["Richest environment", "The execution environment (the context, in AOMC) of a UI activity is the richest "
@@ -393,7 +393,7 @@ def compute_recommendations(step1: dict, step2: dict) -> List[dict]:
         methods = recommend_methods(pattern, environment, object_model, deletes)
         object_type, object_type_note = _object_type(a, pattern)
 
-        # Step 5: where the pattern comes from.
+        # Step 6: where the pattern comes from.
         if a.get("is_implicit"):
             match_source = "rule"
             rule = _RULE_LABEL.get(_RULE_OF_PATTERN.get(a.get("pattern_name")), a.get("pattern_name"))

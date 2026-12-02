@@ -190,7 +190,7 @@ def test_a_delete_that_does_not_say_what_it_deletes_gets_no_focus() -> None:
     }
 
 
-# ── step 6: what the events record for each environment ──────────────────────
+# ── step 5: what the events record for each environment ──────────────────────
 
 COLUMNS = {"web": ["URL", "Element ID"], "desktop": ["Application", "Workbook"], "screen": ["X", "Y"]}
 
@@ -279,7 +279,7 @@ def test_the_variants_marked_applicable_are_exactly_the_prioritised_methods() ->
                     pattern.name, environment, object_model)
 
 
-# ── step 5: where each activity's pattern comes from ─────────────────────────
+# ── step 6: where each activity's pattern comes from ─────────────────────────
 
 def test_each_match_says_where_its_pattern_comes_from() -> None:
     step1 = {"groups": [{"group_index": 0, "events": [{"event": "e", "row_index": 0, "attributes": {"URL": "u"}}]}],

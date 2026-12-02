@@ -1,4 +1,4 @@
-"""Flask web application for RPA UI Log Analyzer."""
+"""Flask web application for RPA UI Interaction Design Discovery."""
 
 import logging
 import os

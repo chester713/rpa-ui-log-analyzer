@@ -67,8 +67,8 @@ def test_steps_2_and_3_keep_their_p3_and_p4_labels(monkeypatch, tmp_path) -> Non
 def test_steps_without_a_model_call_carry_no_llm_label(monkeypatch, tmp_path) -> None:
     html = _workspace_html(monkeypatch, tmp_path)
 
-    for key, following in (("implicit", "match"), ("match", "environment"),
-                           ("environment", "methods")):
+    for key, following in (("implicit", "environment"), ("environment", "match"),
+                           ("match", "methods")):
         assert "LLM ·" not in _section(html, key, following)
     methods = html[html.index('data-stage="methods"'):]
     assert "LLM ·" not in methods[:methods.index("</section>")]
