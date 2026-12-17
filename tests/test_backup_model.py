@@ -80,8 +80,8 @@ def client(**config):
 # ── defaults and configuration ──────────────────────────────────────────────
 
 def test_defaults_name_the_main_and_the_backup_model() -> None:
-    assert MAIN == "gemini-3.1-flash-lite"
-    assert BACKUP == "gemini-3.5-flash-lite"
+    assert MAIN == "gemini-3.5-flash-lite"
+    assert BACKUP == "gemini-3.1-flash-lite"
     c = client()
     assert (c.model, c.primary_model, c.backup_model) == (MAIN, MAIN, BACKUP)
     assert c.used_backup is False

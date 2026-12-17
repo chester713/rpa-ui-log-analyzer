@@ -24,10 +24,10 @@ _DEFAULT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/cha
 # environment variable, or from the git-ignored config/llm_config.json (which
 # overrides this default). If neither is set, complete() raises a clear LLMError.
 _DEFAULT_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-_DEFAULT_MODEL = "gemini-3.1-flash-lite"
+_DEFAULT_MODEL = "gemini-3.5-flash-lite"
 # Backup model: same endpoint and key. Used only if an analysis's first LLM task cannot
 # be completed by the main model because of a temporary provider problem (see LLMClient).
-_DEFAULT_BACKUP_MODEL = "gemini-3.5-flash-lite"
+_DEFAULT_BACKUP_MODEL = "gemini-3.1-flash-lite"
 
 
 class LLMError(RuntimeError):

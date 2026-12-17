@@ -105,8 +105,8 @@ The LLM is called for four things — proposing the activity-name attribute (P1)
 
 | Setting | Value |
 |---------|-------|
-| **Model** | `gemini-3.1-flash-lite` (Google Gemini) |
-| **Backup model** | `gemini-3.5-flash-lite` (same endpoint and key) |
+| **Model** | `gemini-3.5-flash-lite` (Google Gemini) |
+| **Backup model** | `gemini-3.1-flash-lite` (same endpoint and key) |
 | **Endpoint** | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` (Gemini's OpenAI-compatible API) |
 | **API key** | `GEMINI_API_KEY` environment variable, or `api_key` in `config/llm_config.json` |
 | **Temperature** | `0` |
@@ -134,12 +134,12 @@ cp config/llm_config.example.json config/llm_config.json
   "provider": "custom",
   "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
   "api_key": "YOUR_API_KEY",
-  "model": "gemini-3.1-flash-lite",
-  "backup_model": "gemini-3.5-flash-lite"
+  "model": "gemini-3.5-flash-lite",
+  "backup_model": "gemini-3.1-flash-lite"
 }
 ```
 
-Any field you leave out falls back to the default above (an empty `"backup_model"` switches the backup off). The client speaks the OpenAI chat-completions protocol, so `endpoint`, `api_key`, and `model` can be pointed at another compatible provider (OpenAI, Groq, OpenRouter, a local server), but `gemini-3.1-flash-lite` is the documented default. (The `provider` field is retained as `"custom"` for backward compatibility.)
+Any field you leave out falls back to the default above (an empty `"backup_model"` switches the backup off). The client speaks the OpenAI chat-completions protocol, so `endpoint`, `api_key`, and `model` can be pointed at another compatible provider (OpenAI, Groq, OpenRouter, a local server), but `gemini-3.5-flash-lite` is the documented default. (The `provider` field is retained as `"custom"` for backward compatibility.)
 
 There is **no rule-based fallback**: if the configured LLM is missing or fails, the tool reports the error rather than producing degraded results. This is deliberate — the prototype is meant to reflect the LLM-driven approach directly. The web pages and the CLI state the cause in plain language, including the provider's own explanation — for example an overloaded model (HTTP 503, usually temporary), a quota limit (429) or a rejected key (401/403); the full provider response is written to the server log.
 
@@ -213,7 +213,7 @@ tests/                 # pytest test suite
 - `flask>=2.0.0` — web application
 - `requests>=2.28.0` — LLM API client
 - `python-dotenv>=1.0.0` — loads environment variables from `.env`
-- A Gemini API key for the default model `gemini-3.1-flash-lite` (see [LLM Configuration](#llm-configuration))
+- A Gemini API key for the default model `gemini-3.5-flash-lite` (see [LLM Configuration](#llm-configuration))
 
 ## Tests
 
